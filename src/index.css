@@ -1,32 +1,90 @@
 @import "tailwindcss";
 @import "katex/dist/katex.min.css";
 
+@theme {
+  --color-paper: #fffef9;
+
+  --color-earth-50: #f5f4ec;
+  --color-earth-100: #ede9dc;
+  --color-earth-200: #e0d9c8;
+  --color-earth-300: #c9bda4;
+  --color-earth-400: #9a896e;
+  --color-earth-500: #71634b;
+  --color-earth-600: #62543e;
+  --color-earth-700: #4c4232;
+  --color-earth-800: #393125;
+  --color-earth-900: #2b251c;
+  --color-earth-950: #1b1811;
+
+  --color-fern-50: #edf3e7;
+  --color-fern-100: #e2ecd8;
+  --color-fern-200: #c9ddb9;
+  --color-fern-300: #adc99c;
+  --color-fern-400: #8bb07c;
+  --color-fern-500: #628754;
+  --color-fern-600: #486e3c;
+  --color-fern-700: #355b2f;
+  --color-fern-800: #2c4928;
+  --color-fern-900: #223b20;
+
+  --color-clay-50: #fbefe9;
+  --color-clay-200: #edc2b0;
+  --color-clay-300: #e5a690;
+  --color-clay-400: #cd856d;
+  --color-clay-600: #a2412c;
+  --color-clay-700: #8b3625;
+  --color-clay-800: #722d21;
+  --color-clay-900: #59241b;
+
+  --color-bark-50: #f3edf4;
+  --color-bark-100: #eee3ec;
+  --color-bark-200: #ddcddd;
+  --color-bark-300: #c4a9c6;
+  --color-bark-600: #73506f;
+  --color-bark-700: #623e5e;
+  --color-bark-800: #4e334c;
+  --color-bark-900: #40283e;
+
+  --color-ochre-50: #fbf2e0;
+  --color-ochre-100: #f7e9ca;
+  --color-ochre-200: #efd9aa;
+  --color-ochre-300: #e7c584;
+  --color-ochre-400: #d8a75b;
+  --color-ochre-500: #b9823d;
+  --color-ochre-700: #83531d;
+  --color-ochre-800: #6d4218;
+  --color-ochre-900: #573414;
+  --color-ochre-950: #40250f;
+}
+
 :root {
-  --svg-ink: #0f172a;
-  --svg-muted: #64748b;
-  --svg-accent: #0f766e;
-  --svg-accent-fill: rgba(15, 118, 110, 0.1);
-  --svg-warm: #d97706;
-  --svg-warm-fill: rgba(217, 119, 6, 0.14);
-  --svg-grid: #cbd5e1;
-  --side-opp: #e11d48;
-  --side-adj: #0d9488;
-  --side-hyp: #4f46e5;
-  --side-dim: #94a3b8;
+  --svg-ink: var(--color-earth-900);
+  --svg-muted: var(--color-earth-500);
+  --svg-accent: var(--color-fern-700);
+  --svg-accent-fill: color-mix(in srgb, var(--svg-accent) 10%, transparent);
+  --svg-warm: var(--color-ochre-700);
+  --svg-warm-fill: color-mix(in srgb, var(--svg-warm) 14%, transparent);
+  --svg-grid: var(--color-earth-300);
+  --svg-reference-fill: color-mix(in srgb, var(--svg-muted) 6%, transparent);
+  --svg-shape-fill: color-mix(in srgb, var(--svg-ink) 4%, transparent);
+  --side-opp: var(--color-clay-600);
+  --side-adj: var(--color-fern-700);
+  --side-hyp: var(--color-bark-600);
+  --side-dim: var(--color-earth-500);
 }
 
 .present-dark {
-  --svg-ink: #f1f5f9;
-  --svg-muted: #94a3b8;
-  --svg-accent: #2dd4bf;
-  --svg-accent-fill: rgba(45, 212, 191, 0.14);
-  --svg-warm: #fbbf24;
-  --svg-warm-fill: rgba(251, 191, 36, 0.18);
-  --svg-grid: #334155;
-  --side-opp: #fb7185;
-  --side-adj: #2dd4bf;
-  --side-hyp: #818cf8;
-  --side-dim: #475569;
+  --svg-ink: var(--color-earth-50);
+  --svg-muted: var(--color-earth-300);
+  --svg-accent: var(--color-fern-300);
+  --svg-accent-fill: color-mix(in srgb, var(--svg-accent) 14%, transparent);
+  --svg-warm: var(--color-ochre-300);
+  --svg-warm-fill: color-mix(in srgb, var(--svg-warm) 18%, transparent);
+  --svg-grid: var(--color-earth-700);
+  --side-opp: var(--color-clay-300);
+  --side-adj: var(--color-fern-300);
+  --side-hyp: var(--color-bark-300);
+  --side-dim: var(--color-earth-400);
 }
 
 @layer base {
@@ -65,14 +123,14 @@
 
 /* Range slider crisp track styling */
 input[type='range'].ratio-slider {
-  accent-color: #0f766e;
+  accent-color: var(--color-fern-700);
 }
 
 /* Print Clipboard Card Stylesheet */
 @media print {
   body {
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: var(--color-earth-900) !important;
   }
 
   .no-print {

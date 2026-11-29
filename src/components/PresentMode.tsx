@@ -96,21 +96,21 @@ export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit, onRegener
       aria-label={`Presenting ${str.title}`}
       className={`fixed inset-0 z-50 flex flex-col transition-colors duration-150 ${
         darkBoard
-          ? 'present-dark bg-slate-950 text-slate-100'
-          : 'bg-slate-50 text-slate-900'
+          ? 'present-dark bg-earth-950 text-earth-100'
+          : 'bg-earth-50 text-earth-900'
       }`}
     >
       {/* Top Projector Bar */}
       <header
         className={`px-6 py-3.5 border-b flex flex-wrap items-center justify-between gap-4 ${
-          darkBoard ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
+          darkBoard ? 'border-earth-800 bg-earth-900' : 'border-earth-200 bg-paper'
         }`}
       >
         <div className="flex items-center gap-3 min-w-0">
           <h2 className="font-serif-display text-lg font-bold truncate">{str.title}</h2>
           <span
             className={`font-mono-num text-xs font-semibold whitespace-nowrap ${
-              darkBoard ? 'text-teal-300' : 'text-teal-700'
+              darkBoard ? 'text-fern-300' : 'text-fern-700'
             }`}
           >
             · Problem {step + 1} of {total}
@@ -128,8 +128,8 @@ export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit, onRegener
               }}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
                 darkBoard
-                  ? 'border-teal-500/50 bg-teal-900/40 text-teal-200 hover:bg-teal-900/70'
-                  : 'border-teal-600/40 bg-teal-50 text-teal-900 hover:bg-teal-100'
+                  ? 'border-fern-500/50 bg-fern-900/40 text-fern-200 hover:bg-fern-900/70'
+                  : 'border-fern-600/40 bg-fern-50 text-fern-900 hover:bg-fern-100'
               }`}
               title="Generate fresh numbers for a new round"
             >
@@ -143,8 +143,8 @@ export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit, onRegener
             onClick={() => setAccumulate((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
               darkBoard
-                ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                ? 'border-earth-700 bg-earth-800 text-earth-200 hover:bg-earth-700'
+                : 'border-earth-300 bg-paper text-earth-700 hover:bg-earth-50'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -157,11 +157,11 @@ export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit, onRegener
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
               revealAnswer
                 ? darkBoard
-                  ? 'border-teal-500 bg-teal-900/50 text-teal-200'
-                  : 'border-teal-600 bg-teal-50 text-teal-800'
+                  ? 'border-fern-500 bg-fern-900/50 text-fern-200'
+                  : 'border-fern-600 bg-fern-50 text-fern-800'
                 : darkBoard
-                  ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'border-earth-700 bg-earth-800 text-earth-200 hover:bg-earth-700'
+                  : 'border-earth-300 bg-paper text-earth-700 hover:bg-earth-50'
             }`}
           >
             {revealAnswer ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -175,11 +175,11 @@ export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit, onRegener
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
               showCue
                 ? darkBoard
-                  ? 'border-amber-500/70 bg-amber-900/40 text-amber-200'
-                  : 'border-amber-400 bg-amber-50 text-amber-900'
+                  ? 'border-ochre-500/70 bg-ochre-900/40 text-ochre-200'
+                  : 'border-ochre-400 bg-ochre-50 text-ochre-900'
                 : darkBoard
-                  ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'border-earth-700 bg-earth-800 text-earth-200 hover:bg-earth-700'
+                  : 'border-earth-300 bg-paper text-earth-700 hover:bg-earth-50'
             }`}
           >
             <MessageSquare className="w-3.5 h-3.5" />
@@ -192,8 +192,8 @@ export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit, onRegener
             onClick={() => setDarkBoard((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
               darkBoard
-                ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                ? 'border-earth-700 bg-earth-800 text-earth-200 hover:bg-earth-700'
+                : 'border-earth-300 bg-paper text-earth-700 hover:bg-earth-50'
             }`}
           >
             {darkBoard ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
@@ -203,7 +203,7 @@ export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit, onRegener
           <button
             type="button"
             onClick={() => onExit(false)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-fern-700 text-white text-xs font-semibold hover:bg-fern-800 transition-colors whitespace-nowrap"
           >
             <X className="w-3.5 h-3.5" />
             Exit
@@ -235,19 +235,19 @@ export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit, onRegener
                   className={`rounded-2xl border-2 px-6 py-5 transition-all duration-150 cursor-pointer ${
                     isCurrent
                       ? darkBoard
-                        ? 'border-teal-400 bg-slate-900 shadow-lg'
-                        : 'border-teal-600 bg-white shadow-md'
+                        ? 'border-fern-400 bg-earth-900 shadow-lg'
+                        : 'border-fern-600 bg-paper shadow-md'
                       : darkBoard
-                        ? 'border-slate-800 bg-slate-900/60 opacity-65 hover:opacity-90'
-                        : 'border-slate-200/80 bg-white/75 opacity-65 hover:opacity-90'
+                        ? 'border-earth-800 bg-earth-900/60 opacity-65 hover:opacity-90'
+                        : 'border-earth-200/80 bg-paper/75 opacity-65 hover:opacity-90'
                   }`}
                 >
                   <div className="flex items-start gap-4">
                     <div
                       className={`w-9 h-9 rounded-full font-mono-num text-sm font-bold grid place-items-center shrink-0 mt-1 ${
                         darkBoard
-                          ? 'bg-teal-500/20 text-teal-300'
-                          : 'bg-teal-50 text-teal-800 border border-teal-200'
+                          ? 'bg-fern-500/20 text-fern-300'
+                          : 'bg-fern-50 text-fern-800 border border-fern-200'
                       }`}
                     >
                       {idx + 1}
@@ -257,7 +257,7 @@ export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit, onRegener
                         <p
                           className={`mb-2 leading-snug ${
                             isCurrent ? 'text-base md:text-lg' : 'text-sm md:text-base'
-                          } ${darkBoard ? 'text-slate-300' : 'text-slate-600'}`}
+                          } ${darkBoard ? 'text-earth-300' : 'text-earth-600'}`}
                         >
                           <RichMathText text={p.prompt} />
                         </p>
@@ -273,8 +273,8 @@ export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit, onRegener
                         <div
                           className={`mt-3 inline-block px-3.5 py-1.5 rounded-lg text-base md:text-lg font-semibold ${
                             darkBoard
-                              ? 'bg-teal-500/20 text-teal-200'
-                              : 'bg-teal-50 text-teal-900 border border-teal-200'
+                              ? 'bg-fern-500/20 text-fern-200'
+                              : 'bg-fern-50 text-fern-900 border border-fern-200'
                           }`}
                         >
                           → <RichMathText text={p.answer} />
@@ -291,7 +291,7 @@ export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit, onRegener
           {hasDiagram && (
             <div
               className={`rounded-2xl border p-6 md:p-8 flex items-center justify-center ${
-                darkBoard ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
+                darkBoard ? 'border-earth-800 bg-earth-900' : 'border-earth-200 bg-paper'
               }`}
             >
               <div className="w-full max-w-md">
@@ -307,8 +307,8 @@ export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit, onRegener
         <div
           className={`px-6 py-3.5 border-t text-sm leading-relaxed ${
             darkBoard
-              ? 'bg-amber-950/60 border-amber-800/60 text-amber-100'
-              : 'bg-amber-50 border-amber-200 text-amber-950'
+              ? 'bg-ochre-950/60 border-ochre-800/60 text-ochre-100'
+              : 'bg-ochre-50 border-ochre-200 text-ochre-950'
           }`}
         >
           <div className="max-w-6xl mx-auto">
@@ -332,15 +332,15 @@ export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit, onRegener
       {/* Footer Navigation */}
       <footer
         className={`px-6 py-3.5 border-t flex flex-wrap items-center justify-between gap-4 ${
-          darkBoard ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
+          darkBoard ? 'border-earth-800 bg-earth-900' : 'border-earth-200 bg-paper'
         }`}
       >
         <p
           className={`text-xs md:text-sm truncate max-w-2xl ${
-            darkBoard ? 'text-slate-400' : 'text-slate-600'
+            darkBoard ? 'text-earth-400' : 'text-earth-600'
           }`}
         >
-          <strong className={darkBoard ? 'text-slate-200' : 'text-slate-900'}>Big Idea:</strong>{' '}
+          <strong className={darkBoard ? 'text-earth-200' : 'text-earth-900'}>Big Idea:</strong>{' '}
           {str.bigIdea}
         </p>
 
@@ -351,8 +351,8 @@ export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit, onRegener
             onClick={() => goStep(-1)}
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border text-sm font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap ${
               darkBoard
-                ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                ? 'border-earth-700 bg-earth-800 text-earth-200 hover:bg-earth-700'
+                : 'border-earth-300 bg-paper text-earth-700 hover:bg-earth-50'
             }`}
           >
             <ArrowLeft className="w-4 h-4" />
@@ -362,7 +362,7 @@ export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit, onRegener
           <button
             type="button"
             onClick={() => goStep(1)}
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-fern-700 text-white text-sm font-semibold hover:bg-fern-800 transition-colors whitespace-nowrap"
           >
             {step === total - 1 ? (
               <>

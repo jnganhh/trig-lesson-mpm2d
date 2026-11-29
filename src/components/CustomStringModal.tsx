@@ -149,7 +149,7 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-earth-900/50 backdrop-blur-xs flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -157,11 +157,11 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
       aria-modal="true"
       aria-labelledby="custom-modal-title"
     >
-      <div className="bg-white border border-slate-200 rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 md:p-7 shadow-2xl">
-        <div className="flex items-center justify-between gap-4 pb-4 mb-5 border-b border-slate-100">
+      <div className="bg-paper border border-earth-200 rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 md:p-7 shadow-2xl">
+        <div className="flex items-center justify-between gap-4 pb-4 mb-5 border-b border-earth-100">
           <h2
             id="custom-modal-title"
-            className="font-serif-display text-2xl font-bold text-slate-900"
+            className="font-serif-display text-2xl font-bold text-earth-900"
           >
             Create Your Own Problem String
           </h2>
@@ -169,7 +169,7 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close builder"
-            className="w-9 h-9 rounded-lg border border-slate-200 grid place-items-center text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-colors shrink-0"
+            className="w-9 h-9 rounded-lg border border-earth-200 grid place-items-center text-earth-500 hover:text-earth-900 hover:bg-earth-50 transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -178,7 +178,7 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="csTitle" className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label htmlFor="csTitle" className="block text-xs font-semibold text-earth-700 mb-1.5">
                 String Title
               </label>
               <input
@@ -188,14 +188,14 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g., Solving Cosine Ratios Mentally"
-                className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                className="w-full px-3.5 py-2 rounded-lg border border-earth-300 text-sm text-earth-900 focus:outline-none focus:border-fern-600 focus:ring-2 focus:ring-fern-600/15"
               />
             </div>
 
             <div>
               <label
                 htmlFor="csCategory"
-                className="block text-xs font-semibold text-slate-700 mb-1.5"
+                className="block text-xs font-semibold text-earth-700 mb-1.5"
               >
                 Unit Stage
               </label>
@@ -203,7 +203,7 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
                 id="csCategory"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as CategoryId)}
-                className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm text-slate-900 bg-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                className="w-full px-3.5 py-2 rounded-lg border border-earth-300 text-sm text-earth-900 bg-paper focus:outline-none focus:border-fern-600 focus:ring-2 focus:ring-fern-600/15"
               >
                 <option value="algebra">Stage 1 · Algebra Foundations</option>
                 <option value="similar">Stage 2 · Similar Triangles</option>
@@ -214,7 +214,7 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
           </div>
 
           <div>
-            <label htmlFor="csBigIdea" className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label htmlFor="csBigIdea" className="block text-xs font-semibold text-earth-700 mb-1.5">
               Big Mathematical Idea
             </label>
             <input
@@ -224,7 +224,7 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
               value={bigIdea}
               onChange={(e) => setBigIdea(e.target.value)}
               placeholder="What mathematical relationship should students discover by the final problem?"
-              className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+              className="w-full px-3.5 py-2 rounded-lg border border-earth-300 text-sm text-earth-900 focus:outline-none focus:border-fern-600 focus:ring-2 focus:ring-fern-600/15"
             />
           </div>
 
@@ -232,7 +232,7 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
             <div>
               <label
                 htmlFor="csDuration"
-                className="block text-xs font-semibold text-slate-700 mb-1.5"
+                className="block text-xs font-semibold text-earth-700 mb-1.5"
               >
                 Estimated Time
               </label>
@@ -241,14 +241,14 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
                 type="text"
                 value={duration}
                 onChange={(e) => setDuration(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-teal-600"
+                className="w-full px-3.5 py-2 rounded-lg border border-earth-300 text-sm text-earth-900 focus:outline-none focus:border-fern-600"
               />
             </div>
 
             <div>
               <label
                 htmlFor="csStandards"
-                className="block text-xs font-semibold text-slate-700 mb-1.5"
+                className="block text-xs font-semibold text-earth-700 mb-1.5"
               >
                 Curriculum Expectations (comma-separated)
               </label>
@@ -258,7 +258,7 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
                 value={standards}
                 onChange={(e) => setStandards(e.target.value)}
                 placeholder="MPM2D A2.1, MTH1W C1.5"
-                className="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-teal-600"
+                className="w-full px-3.5 py-2 rounded-lg border border-earth-300 text-sm text-earth-900 focus:outline-none focus:border-fern-600"
               />
             </div>
           </div>
@@ -266,10 +266,10 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
           {/* Problem Steps */}
           <div className="pt-2">
             <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-              <span className="text-sm font-semibold text-slate-900">Problem Sequence</span>
-              <span className="text-xs text-slate-500">
-                Shorthand tip: use <code className="font-mono-num text-teal-800">frac(3,4)</code>,{' '}
-                <code className="font-mono-num text-teal-800">deg</code>, or standard LaTeX
+              <span className="text-sm font-semibold text-earth-900">Problem Sequence</span>
+              <span className="text-xs text-earth-500">
+                Shorthand tip: use <code className="font-mono-num text-fern-800">frac(3,4)</code>,{' '}
+                <code className="font-mono-num text-fern-800">deg</code>, or standard LaTeX
               </span>
             </div>
 
@@ -277,15 +277,15 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
               {steps.map((step, idx) => (
                 <div
                   key={step.id}
-                  className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3"
+                  className="bg-earth-50 border border-earth-200 rounded-xl p-4 space-y-3"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-teal-800">Problem #{idx + 1}</span>
+                    <span className="text-xs font-bold text-fern-800">Problem #{idx + 1}</span>
                     {steps.length > 1 && (
                       <button
                         type="button"
                         onClick={() => removeStep(step.id)}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:text-rose-900"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-clay-700 hover:text-clay-900"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         Remove
@@ -299,7 +299,7 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
                       value={step.prompt}
                       onChange={(e) => updateStep(step.id, 'prompt', e.target.value)}
                       placeholder="Prompt (e.g., Solve for x:)"
-                      className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:border-teal-600"
+                      className="px-3 py-2 rounded-lg border border-earth-300 bg-paper text-sm text-earth-900 focus:outline-none focus:border-fern-600"
                     />
                     <input
                       type="text"
@@ -307,13 +307,13 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
                       value={step.expr}
                       onChange={(e) => updateStep(step.id, 'expr', e.target.value)}
                       placeholder="Math expression (e.g., frac(3,4) = frac(x,12))"
-                      className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:border-teal-600"
+                      className="px-3 py-2 rounded-lg border border-earth-300 bg-paper text-sm text-earth-900 focus:outline-none focus:border-fern-600"
                     />
                   </div>
 
                   {step.expr.trim() && (
-                    <div className="px-3 py-2 rounded-lg bg-white border border-slate-200 text-sm text-slate-800 flex items-center gap-2">
-                      <span className="text-xs font-medium text-slate-400">Preview:</span>
+                    <div className="px-3 py-2 rounded-lg bg-paper border border-earth-200 text-sm text-earth-800 flex items-center gap-2">
+                      <span className="text-xs font-medium text-earth-400">Preview:</span>
                       <MathDisplay expr={step.expr} />
                     </div>
                   )}
@@ -325,47 +325,47 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
                       value={step.answer}
                       onChange={(e) => updateStep(step.id, 'answer', e.target.value)}
                       placeholder="Target answer (e.g., x = 9)"
-                      className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:border-teal-600"
+                      className="px-3 py-2 rounded-lg border border-earth-300 bg-paper text-sm text-earth-900 focus:outline-none focus:border-fern-600"
                     />
                     <input
                       type="text"
                       value={step.teacherMove}
                       onChange={(e) => updateStep(step.id, 'teacherMove', e.target.value)}
                       placeholder="Teacher move or discussion question"
-                      className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:border-teal-600"
+                      className="px-3 py-2 rounded-lg border border-earth-300 bg-paper text-sm text-earth-900 focus:outline-none focus:border-fern-600"
                     />
                   </div>
 
                   {/* Optional Right Triangle Diagram Inputs */}
-                  <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-earth-500">
                     <span className="font-medium">Optional Right Triangle:</span>
                     <input
                       type="text"
                       value={step.angle}
                       onChange={(e) => updateStep(step.id, 'angle', e.target.value)}
                       placeholder="Angle (30°)"
-                      className="w-24 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-xs text-slate-900"
+                      className="w-24 px-2.5 py-1.5 rounded-md border border-earth-300 bg-paper text-xs text-earth-900"
                     />
                     <input
                       type="text"
                       value={step.opp}
                       onChange={(e) => updateStep(step.id, 'opp', e.target.value)}
                       placeholder="Opp (x)"
-                      className="w-24 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-xs text-slate-900"
+                      className="w-24 px-2.5 py-1.5 rounded-md border border-earth-300 bg-paper text-xs text-earth-900"
                     />
                     <input
                       type="text"
                       value={step.adj}
                       onChange={(e) => updateStep(step.id, 'adj', e.target.value)}
                       placeholder="Adj (8 cm)"
-                      className="w-24 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-xs text-slate-900"
+                      className="w-24 px-2.5 py-1.5 rounded-md border border-earth-300 bg-paper text-xs text-earth-900"
                     />
                     <input
                       type="text"
                       value={step.hyp}
                       onChange={(e) => updateStep(step.id, 'hyp', e.target.value)}
                       placeholder="Hyp (10 cm)"
-                      className="w-24 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-xs text-slate-900"
+                      className="w-24 px-2.5 py-1.5 rounded-md border border-earth-300 bg-paper text-xs text-earth-900"
                     />
                   </div>
                 </div>
@@ -375,24 +375,24 @@ export const CustomStringModal: React.FC<CustomStringModalProps> = ({
             <button
               type="button"
               onClick={addStep}
-              className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+              className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-earth-300 bg-paper text-xs font-semibold text-earth-700 hover:bg-earth-50 transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               Add Another Problem
             </button>
           </div>
 
-          <div className="pt-4 border-t border-slate-100 flex justify-end gap-2.5">
+          <div className="pt-4 border-t border-earth-100 flex justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+              className="px-4 py-2 rounded-lg border border-earth-300 bg-paper text-sm font-semibold text-earth-700 hover:bg-earth-50 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-lg bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 transition-colors"
+              className="px-5 py-2 rounded-lg bg-fern-700 text-white text-sm font-semibold hover:bg-fern-800 transition-colors"
             >
               Save String to Library
             </button>
