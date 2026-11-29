@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Lightbulb,
   MousePointerClick,
   Printer,
   RefreshCw,
@@ -30,7 +31,7 @@ import {
   PracticeProblem,
 } from '../utils/practiceGenerator';
 import { MathDisplay, RichMathText } from './MathDisplay';
-import { GeometryDiagram, SideRole } from './GeometryDiagram';
+import { GeometricHintType, GeometryDiagram, SideRole } from './GeometryDiagram';
 
 interface PracticeViewProps {
   onNotify: (msg: string) => void;
@@ -145,6 +146,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
 
   const [subView, setSubView] = useState<'interactive' | 'worksheet'>('interactive');
   const [showRoleHints, setShowRoleHints] = useState(false);
+  const [showHint, setShowHint] = useState(false);
   const [problem, setProblem] = useState<PracticeProblem>(() =>
     generatePracticeProblem({
       mode: 'similar',
@@ -196,6 +198,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
     setSelectedRatio(null);
     setEquationConstructed(false);
     setConstructFeedback(null);
+    setShowHint(false);
     setStudentInput('');
     setFeedback(null);
     setRevealedSteps(0);
@@ -471,6 +474,35 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
     return 'Unknown Angle (θ)';
   };
 
+  // Single contextual geometric relationship hint (equal angles, parallel lines, or sightline across from θ & 90°)
+  const activeGeometricHint = useMemo<{
+    type: GeometricHintType;
+    title: string;
+    detail: string;
+  }>(() => {
+    const compDeg = 90 - problem.angleDeg;
+    if (problem.unknown === 'angle') {
+      return {
+        type: 'oppositeSightline',
+        title: 'Geometric Relationship · Across From θ & Across From 90°',
+        detail:
+          'Follow the dashed rose arrow straight across from $\\theta$ to identify the Opposite (O) side, and look across from the $90^\\circ$ corner (indigo arrow) to spot the Hypotenuse (H). The remaining leg touching $\\theta$ is Adjacent (A).',
+      };
+    }
+    if (problem.orientation === 'standard') {
+      return {
+        type: 'parallel',
+        title: 'Geometric Relationship · Parallel Corresponding Sides',
+        detail: `Both triangles share the same orientation with equal $${problem.angleDeg}^\\circ$ and $90^\\circ$ angles, making their corresponding legs parallel (marked with matching chevrons). Parallel legs correspond directly in your ratio.`,
+      };
+    }
+    return {
+      type: 'equalAngles',
+      title: 'Geometric Relationship · Equal Angles (AA Similarity)',
+      detail: `Both triangles share a $90^\\circ$ angle and a $${problem.angleDeg}^\\circ$ angle, so their third angles are also equal ($${compDeg}^\\circ$, marked with double arcs). Even though the target triangle is rotated or reflected, sides across from matching angles correspond in the same ratio.`,
+    };
+  }, [problem.angleDeg, problem.orientation, problem.unknown]);
+
   // Both triangles stay synced with activeTerms clicks + optional O/A/H hints
   const revealColorCoding = showRoleHints || equationConstructed;
 
@@ -724,6 +756,19 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
+                  aria-pressed={showHint}
+                  onClick={() => setShowHint((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+                    showHint
+                      ? 'bg-amber-100 text-amber-950 border-amber-400'
+                      : 'bg-white text-slate-700 border-slate-300 hover:border-amber-500 hover:text-amber-900'
+                  }`}
+                >
+                  <Lightbulb className={`w-3.5 h-3.5 ${showHint ? 'text-amber-700' : 'text-amber-600'}`} />
+                  {showHint ? 'Hide Hint' : 'Hint'}
+                </button>
+                <button
+                  type="button"
                   aria-pressed={showRoleHints}
                   onClick={() => setShowRoleHints((v) => !v)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
@@ -733,7 +778,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                   }`}
                 >
                   {showRoleHints ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  {showRoleHints ? 'Hide O/A/H Hints' : 'Show O/A/H Hints'}
+                  {showRoleHints ? 'Hide O/A/H Labels' : 'O/A/H Labels'}
                 </button>
                 <button
                   type="button"
@@ -776,6 +821,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                     spec={referenceDiagramSpec}
                     selectedSides={activeTerms}
                     onToggleSide={handleToggleSideTerm}
+                    geometricHint={showHint ? activeGeometricHint.type : undefined}
                   />
                 </div>
 
@@ -790,9 +836,28 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                     spec={targetDiagramSpec}
                     selectedSides={activeTerms}
                     onToggleSide={handleToggleSideTerm}
+                    geometricHint={showHint ? activeGeometricHint.type : undefined}
                   />
                 </div>
               </div>
+
+              {/* Single Geometric Relationship Hint Banner (when Hint toggle is ON) */}
+              {showHint && (
+                <div
+                  role="note"
+                  className="rounded-xl bg-amber-50/90 border border-amber-200 px-4 py-3 flex items-start gap-3 text-xs md:text-sm text-amber-950 leading-relaxed"
+                >
+                  <Lightbulb className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-semibold text-amber-900 mb-0.5">
+                      {activeGeometricHint.title}
+                    </div>
+                    <p>
+                      <RichMathText text={activeGeometricHint.detail} />
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {/* Reference Similar Triangle Bank for Angle Discovery (without inverse trig!) */}
               {config.mode === 'similar' &&

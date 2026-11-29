@@ -145,14 +145,15 @@ function buildNestedGeometry(pAdj: number, pOpp: number): TrianglePoints {
  * Builds visually separated pair geometry inside a 700x360 SVG:
  * - Left pane [24..310]: upright Reference Triangle (k = 1.0x)
  * - Center divider x = 342 with similarity badge (∼ ×k)
- * - Right pane [374..676]: Scaled Triangle (k) in the active orientation ('standard', 'mirrored', 'rotated90', 'inverted')
+ * - Right pane [374..676]: Scaled Triangle (k) in the active orientation, optionally horizontally reflected
  */
 function buildSeparatedPair(
   orientation: TriangleOrientation,
   baseAdj: number,
   baseOpp: number,
   scaledAdj: number,
-  scaledOpp: number
+  scaledOpp: number,
+  isFlipped: boolean
 ): { refTri: TrianglePoints; scaledTri: TrianglePoints } {
   const refMaxW = 165;
   const refMaxH = 185;
@@ -175,7 +176,7 @@ function buildSeparatedPair(
   const aAdj = scaledAdj * pxPerCm;
   const aOpp = scaledOpp * pxPerCm;
 
-  // Left: Reference triangle centered at x = 164, base at y = 278
+  // Left: Reference triangle centered at x = 164, base at y = 278 (stays upright & separated)
   const refCenterX = 164;
   const refBaseY = 278;
   const refA = { x: refCenterX - rAdj / 2, y: refBaseY };
@@ -186,17 +187,7 @@ function buildSeparatedPair(
   const rightCenterX = 528;
   const rightMidY = 190;
 
-  if (orientation === 'mirrored') {
-    // Reflected horizontally: 90° at bottom-left, theta at bottom-right
-    const baseY = Math.min(286, rightMidY + aOpp / 2);
-    const C = { x: rightCenterX - aAdj / 2, y: baseY };
-    const A = { x: rightCenterX + aAdj / 2, y: baseY };
-    const B = { x: C.x, y: baseY - aOpp };
-    return {
-      refTri: { A: refA, B: refB, C: refC },
-      scaledTri: { A, B, C },
-    };
-  }
+  let baseScaledTri: TrianglePoints;
 
   if (orientation === 'inverted') {
     // Inverted vertically: theta at top-left, 90° at top-right, B below C
@@ -204,33 +195,45 @@ function buildSeparatedPair(
     const A = { x: rightCenterX - aAdj / 2, y: topY };
     const C = { x: rightCenterX + aAdj / 2, y: topY };
     const B = { x: C.x, y: topY + aOpp };
-    return {
-      refTri: { A: refA, B: refB, C: refC },
-      scaledTri: { A, B, C },
-    };
-  }
-
-  if (orientation === 'rotated90') {
+    baseScaledTri = { A, B, C };
+  } else if (orientation === 'rotated90') {
     // Rotated 90°: Adjacent vertical (A bottom-left -> C top-left), Opposite horizontal (C top-left -> B top-right)
     const leftX = rightCenterX - aOpp / 2;
     const topY = rightMidY - aAdj / 2;
     const C = { x: leftX, y: topY };
     const A = { x: leftX, y: topY + aAdj };
     const B = { x: leftX + aOpp, y: topY };
-    return {
-      refTri: { A: refA, B: refB, C: refC },
-      scaledTri: { A, B, C },
-    };
+    baseScaledTri = { A, B, C };
+  } else if (orientation === 'mirrored') {
+    // Reflected horizontally: 90° at bottom-left, theta at bottom-right
+    const baseY = Math.min(286, rightMidY + aOpp / 2);
+    const C = { x: rightCenterX - aAdj / 2, y: baseY };
+    const A = { x: rightCenterX + aAdj / 2, y: baseY };
+    const B = { x: C.x, y: baseY - aOpp };
+    baseScaledTri = { A, B, C };
+  } else {
+    // 'standard' separated: upright orientation on right side, fully separated from reference triangle
+    const baseY = Math.min(286, rightMidY + aOpp / 2);
+    const A = { x: rightCenterX - aAdj / 2, y: baseY };
+    const C = { x: rightCenterX + aAdj / 2, y: baseY };
+    const B = { x: C.x, y: baseY - aOpp };
+    baseScaledTri = { A, B, C };
   }
 
-  // 'standard' separated: upright orientation on right side, fully separated from reference triangle
-  const baseY = Math.min(286, rightMidY + aOpp / 2);
-  const A = { x: rightCenterX - aAdj / 2, y: baseY };
-  const C = { x: rightCenterX + aAdj / 2, y: baseY };
-  const B = { x: C.x, y: baseY - aOpp };
+  // Apply horizontal reflection mathematically across rightCenterX so side labels remain upright & legible
+  const shouldReflect = isFlipped && orientation !== 'mirrored';
+  const reflectX = (p: Point): Point => ({ x: 2 * rightCenterX - p.x, y: p.y });
+  const scaledTri: TrianglePoints = shouldReflect
+    ? {
+        A: reflectX(baseScaledTri.A),
+        B: reflectX(baseScaledTri.B),
+        C: reflectX(baseScaledTri.C),
+      }
+    : baseScaledTri;
+
   return {
     refTri: { A: refA, B: refB, C: refC },
-    scaledTri: { A, B, C },
+    scaledTri,
   };
 }
 
@@ -239,6 +242,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
   const [scale, setScale] = useState<number>(1.4);
   const [ratioFocus, setRatioFocus] = useState<RatioFocus>('all');
   const [orientation, setOrientation] = useState<TriangleOrientation>('standard');
+  const [isFlipped, setIsFlipped] = useState<boolean>(false);
   const [separated, setSeparated] = useState<boolean>(false);
   const [useTrigNames, setUseTrigNames] = useState<boolean>(true);
   const [showSideValues, setShowSideValues] = useState<boolean>(true);
@@ -262,19 +266,28 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
   const adjActive = ratioFocus === 'all' || ratioFocus === 'cos' || ratioFocus === 'tan';
   const hypActive = ratioFocus === 'all' || ratioFocus === 'sin' || ratioFocus === 'cos';
 
-  // Selecting any non-standard orientation guarantees separation from the reference triangle
+  // Selecting an orientation tab keeps horizontal flip state cleanly synced & ensures visual separation
   const selectOrientation = (next: TriangleOrientation) => {
+    if (next === 'mirrored') {
+      setOrientation('standard');
+      setIsFlipped(true);
+      setSeparated(true);
+      return;
+    }
     setOrientation(next);
-    if (next !== 'standard') {
+    if (next === 'standard') {
+      setIsFlipped(false);
+    } else {
       setSeparated(true);
     }
   };
 
-  // Flip Orientation button always reflects/rotates the scaled triangle while ensuring visual separation
-  const handleFlipOrientation = () => {
-    const idx = ORIENTATION_LIST.findIndex((o) => o.id === orientation);
-    const next = ORIENTATION_LIST[(idx + 1) % ORIENTATION_LIST.length].id;
-    setOrientation(next);
+  // Flip Orientation toggle: horizontally reflects the active triangle while keeping the reference triangle separated
+  const handleToggleFlipOrientation = () => {
+    if (orientation === 'mirrored') {
+      setOrientation('standard');
+    }
+    setIsFlipped((prev) => !prev);
     setSeparated(true);
   };
 
@@ -283,11 +296,24 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
     setSeparated(nextSeparated);
     if (!nextSeparated) {
       setOrientation('standard');
+      setIsFlipped(false);
     }
   };
 
-  const currentOrientMeta =
+  const baseOrientMeta =
     ORIENTATION_LIST.find((o) => o.id === orientation) ?? ORIENTATION_LIST[0];
+
+  const currentOrientLabel = isFlipped
+    ? orientation === 'standard'
+      ? 'Reflected'
+      : `${baseOrientMeta.shortLabel} + Flipped`
+    : baseOrientMeta.shortLabel;
+
+  const currentOrientDescription = isFlipped
+    ? orientation === 'standard'
+      ? 'Flipped horizontally — θ at bottom-right, 90° at bottom-left'
+      : `${baseOrientMeta.shortLabel} & flipped horizontally across the vertical axis`
+    : baseOrientMeta.description;
 
   // Dynamic visual side labels driven by Sine / Cosine / Tangent toggle, Show/Hide Lengths, & hidden-side challenge
   const getDynamicLabels = (isReference: boolean) => {
@@ -398,7 +424,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
   let separatedScaled: TrianglePoints | null = null;
 
   if (separated) {
-    const pair = buildSeparatedPair(orientation, baseAdj, baseOpp, adj, opp);
+    const pair = buildSeparatedPair(orientation, baseAdj, baseOpp, adj, opp, isFlipped);
     separatedRef = pair.refTri;
     separatedScaled = pair.scaledTri;
   } else {
@@ -544,7 +570,10 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 space-y-6">
+    <div
+      id="explorer-container"
+      className="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 space-y-6"
+    >
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pb-6 border-b border-slate-100">
         <div className="max-w-2xl">
@@ -693,12 +722,26 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleFlipOrientation}
-            title="Reflect or rotate the scaled triangle while keeping it visually separated from the reference triangle"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 transition-colors whitespace-nowrap"
+            aria-pressed={isFlipped}
+            onClick={handleToggleFlipOrientation}
+            title="Toggle horizontal reflection of the active triangle while keeping the reference triangle visually separated"
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+              isFlipped
+                ? 'bg-teal-700 text-white border-teal-700 shadow-xs'
+                : 'bg-white text-slate-800 border-slate-300 hover:border-teal-600 hover:text-teal-800'
+            }`}
           >
-            <FlipHorizontal2 className="w-3.5 h-3.5" />
-            Flip Orientation
+            <FlipHorizontal2
+              className={`w-3.5 h-3.5 transition-transform ${isFlipped ? '-scale-x-100' : ''}`}
+            />
+            <span>Flip Orientation</span>
+            <span
+              className={`font-mono-num text-[10px] px-1.5 py-0.5 rounded ${
+                isFlipped ? 'bg-teal-900/50 text-teal-50' : 'bg-slate-100 text-slate-500'
+              }`}
+            >
+              {isFlipped ? 'ON' : 'OFF'}
+            </span>
           </button>
 
           <div
@@ -706,22 +749,30 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
             role="tablist"
             aria-label="Triangle orientation"
           >
-            {ORIENTATION_LIST.map((o) => (
-              <button
-                key={o.id}
-                type="button"
-                role="tab"
-                aria-selected={orientation === o.id}
-                onClick={() => selectOrientation(o.id)}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                  orientation === o.id
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {o.shortLabel}
-              </button>
-            ))}
+            {ORIENTATION_LIST.map((o) => {
+              const isSelected =
+                o.id === 'mirrored'
+                  ? orientation === 'standard' && isFlipped
+                  : o.id === 'standard'
+                    ? orientation === 'standard' && !isFlipped
+                    : orientation === o.id;
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => selectOrientation(o.id)}
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                    isSelected
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {o.shortLabel}
+                </button>
+              );
+            })}
           </div>
 
           <div
@@ -781,6 +832,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
               setScale(1.4);
               setRatioFocus('all');
               setOrientation('standard');
+              setIsFlipped(false);
               setSeparated(false);
               setShowSideValues(true);
               setHiddenSide('none');
@@ -837,7 +889,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
               </div>
               <span className="text-slate-500 font-medium">
                 {separated
-                  ? `${currentOrientMeta.shortLabel} · Visually Separated Pair`
+                  ? `${currentOrientLabel} · Visually Separated Pair`
                   : 'Upright · Nested at Shared θ'}
               </span>
             </div>
@@ -846,7 +898,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
             <div className="bg-white border border-slate-200/90 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 overflow-x-auto">
               <MathDisplay expr={activeRatioEquation} className="text-sm md:text-base text-slate-900" />
               <span className="text-xs text-slate-500 whitespace-nowrap">
-                {currentOrientMeta.description}
+                {currentOrientDescription}
               </span>
             </div>
 
@@ -854,7 +906,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
               viewBox="0 0 700 360"
               className="w-full h-auto block"
               role="img"
-              aria-label={`Interactive colour-coded similar triangle pair at ${angle} degrees, scale ${scale.toFixed(1)}, orientation ${currentOrientMeta.shortLabel}`}
+              aria-label={`Interactive colour-coded similar triangle pair at ${angle} degrees, scale ${scale.toFixed(1)}, orientation ${currentOrientLabel}`}
             >
               {separated && separatedRef && separatedScaled ? (
                 /* SEPARATED PAIR MODE */
@@ -877,7 +929,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
                     fontWeight="700"
                     fill="var(--svg-accent)"
                   >
-                    Scaled Triangle · {currentOrientMeta.shortLabel} (k = {scale.toFixed(1)}×)
+                    Scaled Triangle · {currentOrientLabel} (k = {scale.toFixed(1)}×)
                   </text>
 
                   {/* Center divider + similarity symbol */}

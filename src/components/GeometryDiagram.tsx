@@ -74,12 +74,14 @@ function isSideActive(role: 'opp' | 'adj' | 'hyp', focus: RatioFocus): boolean {
 }
 
 export type SideRole = 'opp' | 'adj' | 'hyp';
+export type GeometricHintType = 'parallel' | 'equalAngles' | 'oppositeSightline';
 
 interface GeometryDiagramProps {
   spec?: DiagramSpec | null;
   className?: string;
   selectedSides?: SideRole[];
   onToggleSide?: (side: SideRole) => void;
+  geometricHint?: GeometricHintType;
 }
 
 export const GeometryDiagram: React.FC<GeometryDiagramProps> = ({
@@ -87,6 +89,7 @@ export const GeometryDiagram: React.FC<GeometryDiagramProps> = ({
   className = '',
   selectedSides,
   onToggleSide,
+  geometricHint,
 }) => {
   if (!spec) return null;
 
@@ -355,6 +358,187 @@ export const GeometryDiagram: React.FC<GeometryDiagramProps> = ({
       );
     };
 
+    // Optional geometric relationship hint markings (parallel chevrons, AA equal angles, or sightlines)
+    let hintOverlay: React.ReactNode = null;
+    if (geometricHint) {
+      const renderChevron = (p: Point, q: Point, shift: number, color: string, key: string) => {
+        const dx = q.x - p.x;
+        const dy = q.y - p.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len;
+        const uy = dy / len;
+        const nx = -uy;
+        const ny = ux;
+        const cx = (p.x + q.x) / 2 + ux * shift;
+        const cy = (p.y + q.y) / 2 + uy * shift;
+        const back = 6;
+        const wing = 5.5;
+        const p1 = { x: cx - ux * back + nx * wing, y: cy - uy * back + ny * wing };
+        const p2 = { x: cx, y: cy };
+        const p3 = { x: cx - ux * back - nx * wing, y: cy - uy * back - ny * wing };
+        return (
+          <polyline
+            key={key}
+            points={`${p1.x.toFixed(1)},${p1.y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)} ${p3.x.toFixed(1)},${p3.y.toFixed(1)}`}
+            fill="none"
+            stroke={color}
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        );
+      };
+
+      const renderDashedArrow = (
+        from: Point,
+        to: Point,
+        trimStart: number,
+        trimEnd: number,
+        color: string,
+        key: string
+      ) => {
+        const dx = to.x - from.x;
+        const dy = to.y - from.y;
+        const len = Math.hypot(dx, dy) || 1;
+        if (len <= trimStart + trimEnd + 8) return null;
+        const ux = dx / len;
+        const uy = dy / len;
+        const nx = -uy;
+        const ny = ux;
+        const sx = from.x + ux * trimStart;
+        const sy = from.y + uy * trimStart;
+        const ex = to.x - ux * trimEnd;
+        const ey = to.y - uy * trimEnd;
+        const head = 7;
+        const wing = 4.5;
+        const h1 = { x: ex - ux * head + nx * wing, y: ey - uy * head + ny * wing };
+        const h2 = { x: ex - ux * head - nx * wing, y: ey - uy * head - ny * wing };
+        return (
+          <g key={key} pointerEvents="none">
+            <line
+              x1={sx.toFixed(1)}
+              y1={sy.toFixed(1)}
+              x2={ex.toFixed(1)}
+              y2={ey.toFixed(1)}
+              stroke={color}
+              strokeWidth="1.9"
+              strokeDasharray="4 3"
+              strokeLinecap="round"
+            />
+            <polyline
+              points={`${h1.x.toFixed(1)},${h1.y.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)} ${h2.x.toFixed(1)},${h2.y.toFixed(1)}`}
+              fill="none"
+              stroke={color}
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </g>
+        );
+      };
+
+      if (geometricHint === 'equalAngles') {
+        // Complementary angle arc at B (double arc) + tick on angle A + shaded 90° box at C
+        const b1 = Math.atan2(C.y - B.y, C.x - B.x);
+        const b2 = Math.atan2(A.y - B.y, A.x - B.x);
+        const bDelta = Math.atan2(Math.sin(b2 - b1), Math.cos(b2 - b1));
+        const bSweep = bDelta > 0 ? 1 : 0;
+        const r1 = 22;
+        const r2 = 27;
+        const bMid = b1 + bDelta / 2;
+        const parsedAngle = spec.angle ? parseInt(spec.angle, 10) : NaN;
+        const compLabel = !Number.isNaN(parsedAngle) ? `${90 - parsedAngle}°` : '90°−θ';
+        const blx = B.x + (r2 + 16) * Math.cos(bMid);
+        const bly = B.y + (r2 + 16) * Math.sin(bMid) + 4;
+
+        // Single congruence tick on angle A arc (r = 30)
+        const a1 = Math.atan2(C.y - A.y, C.x - A.x);
+        const a2 = Math.atan2(B.y - A.y, B.x - A.x);
+        const aDelta = Math.atan2(Math.sin(a2 - a1), Math.cos(a2 - a1));
+        const aMid = a1 + aDelta / 2;
+
+        hintOverlay = (
+          <g pointerEvents="none">
+            {/* Highlighted 90° square */}
+            <polygon
+              points={`${C.x.toFixed(1)},${C.y.toFixed(1)} ${sq1.x.toFixed(1)},${sq1.y.toFixed(1)} ${sq2.x.toFixed(1)},${sq2.y.toFixed(1)} ${sq3.x.toFixed(1)},${sq3.y.toFixed(1)}`}
+              fill="rgba(15, 118, 110, 0.18)"
+            />
+            {/* Congruence tick on angle A */}
+            <line
+              x1={(A.x + 26 * Math.cos(aMid)).toFixed(1)}
+              y1={(A.y + 26 * Math.sin(aMid)).toFixed(1)}
+              x2={(A.x + 34 * Math.cos(aMid)).toFixed(1)}
+              y2={(A.y + 34 * Math.sin(aMid)).toFixed(1)}
+              stroke="var(--svg-warm)"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+            {/* Double arc at complementary vertex B */}
+            <path
+              d={`M ${B.x} ${B.y} L ${(B.x + r2 * Math.cos(b1)).toFixed(1)} ${(B.y + r2 * Math.sin(b1)).toFixed(1)} A ${r2} ${r2} 0 0 ${bSweep} ${(B.x + r2 * Math.cos(b2)).toFixed(1)} ${(B.y + r2 * Math.sin(b2)).toFixed(1)} Z`}
+              fill="rgba(13, 148, 136, 0.14)"
+            />
+            <path
+              d={`M ${(B.x + r1 * Math.cos(b1)).toFixed(1)} ${(B.y + r1 * Math.sin(b1)).toFixed(1)} A ${r1} ${r1} 0 0 ${bSweep} ${(B.x + r1 * Math.cos(b2)).toFixed(1)} ${(B.y + r1 * Math.sin(b2)).toFixed(1)}`}
+              fill="none"
+              stroke="var(--svg-accent)"
+              strokeWidth="1.8"
+            />
+            <path
+              d={`M ${(B.x + r2 * Math.cos(b1)).toFixed(1)} ${(B.y + r2 * Math.sin(b1)).toFixed(1)} A ${r2} ${r2} 0 0 ${bSweep} ${(B.x + r2 * Math.cos(b2)).toFixed(1)} ${(B.y + r2 * Math.sin(b2)).toFixed(1)}`}
+              fill="none"
+              stroke="var(--svg-accent)"
+              strokeWidth="1.8"
+            />
+            <text
+              x={blx.toFixed(1)}
+              y={bly.toFixed(1)}
+              textAnchor="middle"
+              fontSize="11.5"
+              fontWeight="700"
+              fill="var(--svg-accent)"
+              style={{
+                paintOrder: 'stroke',
+                stroke: '#F8FAFC',
+                strokeWidth: '3px',
+                strokeLinejoin: 'round',
+              }}
+            >
+              {compLabel}
+            </text>
+          </g>
+        );
+      } else if (geometricHint === 'parallel') {
+        // Matching parallel chevrons on Opposite (double chevron) and Adjacent (single chevron)
+        hintOverlay = (
+          <g pointerEvents="none">
+            <polygon
+              points={`${C.x.toFixed(1)},${C.y.toFixed(1)} ${sq1.x.toFixed(1)},${sq1.y.toFixed(1)} ${sq2.x.toFixed(1)},${sq2.y.toFixed(1)} ${sq3.x.toFixed(1)},${sq3.y.toFixed(1)}`}
+              fill="rgba(15, 118, 110, 0.16)"
+            />
+            {renderChevron(C, B, -3, 'var(--side-opp)', 'opp-chev-1')}
+            {renderChevron(C, B, 4, 'var(--side-opp)', 'opp-chev-2')}
+            {renderChevron(A, C, 2, 'var(--side-adj)', 'adj-chev-1')}
+          </g>
+        );
+      } else if (geometricHint === 'oppositeSightline') {
+        // Sightline arrow from θ across to Opposite midpoint + arrow from 90° across to Hypotenuse midpoint
+        const oppMid = { x: (oppPts[0].x + oppPts[1].x) / 2, y: (oppPts[0].y + oppPts[1].y) / 2 };
+        const hypMid = { x: (hypPts[0].x + hypPts[1].x) / 2, y: (hypPts[0].y + hypPts[1].y) / 2 };
+        hintOverlay = (
+          <g pointerEvents="none">
+            <polygon
+              points={`${C.x.toFixed(1)},${C.y.toFixed(1)} ${sq1.x.toFixed(1)},${sq1.y.toFixed(1)} ${sq2.x.toFixed(1)},${sq2.y.toFixed(1)} ${sq3.x.toFixed(1)},${sq3.y.toFixed(1)}`}
+              fill="rgba(79, 70, 229, 0.14)"
+            />
+            {renderDashedArrow(A, oppMid, 36, 12, 'var(--side-opp)', 'opp-sight')}
+            {renderDashedArrow(C, hypMid, 18, 12, 'var(--side-hyp)', 'hyp-sight')}
+          </g>
+        );
+      }
+    }
+
     return (
       <svg
         viewBox="0 0 320 206"
@@ -377,6 +561,7 @@ export const GeometryDiagram: React.FC<GeometryDiagramProps> = ({
         />
 
         {angleNode}
+        {hintOverlay}
 
         {/* Interactive / Colour-coded Opposite, Adjacent, and Hypotenuse edges */}
         {renderEdgeGroup(
