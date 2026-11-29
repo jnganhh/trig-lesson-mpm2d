@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Bookmark, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, Bookmark, Presentation, Search, SlidersHorizontal } from 'lucide-react';
 import { CategoryId, ProblemString } from '../types';
 import { getCategoryMeta, STAGE_PROGRESSION } from '../data/problemStrings';
 import { MathDisplay } from './MathDisplay';
@@ -118,6 +118,7 @@ interface LibraryViewProps {
   onOpenString: (id: string) => void;
   onToggleBookmark: (id: string) => void;
   onLaunchExplorer: () => void;
+  onLaunchProjection: () => void;
 }
 
 export const LibraryView: React.FC<LibraryViewProps> = ({
@@ -133,6 +134,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onOpenString,
   onToggleBookmark,
   onLaunchExplorer,
+  onLaunchProjection,
 }) => {
   return (
     <div className="space-y-8">
@@ -152,14 +154,23 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               intuitive before students reach for a calculator.
             </p>
           </div>
-          <div className="shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              disabled={strings.length === 0}
+              onClick={onLaunchProjection}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
+            >
+              <Presentation className="w-4 h-4" />
+              Projection Mode
+            </button>
             <button
               type="button"
               onClick={onLaunchExplorer}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 hover:border-teal-600 hover:text-teal-800 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 hover:border-teal-600 hover:text-teal-800 transition-colors whitespace-nowrap shrink-0"
             >
               <SlidersHorizontal className="w-4 h-4 text-teal-700" />
-              Launch Triangle Scaler Demo
+              Ratio Explorer
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>

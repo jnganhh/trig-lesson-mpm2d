@@ -63,6 +63,10 @@
   font-size: clamp(1.3rem, 2vw, 1.75rem);
 }
 
+.present-math-grid .katex {
+  font-size: clamp(1.25rem, 1.8vw, 1.65rem);
+}
+
 /* Range slider crisp track styling */
 input[type='range'].ratio-slider {
   accent-color: #0f766e;

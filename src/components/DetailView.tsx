@@ -8,6 +8,7 @@ import {
   Code2,
   Copy,
   Play,
+  Presentation,
   Printer,
   RefreshCw,
   RotateCcw,
@@ -181,8 +182,8 @@ export const DetailView: React.FC<DetailViewProps> = ({
               onClick={onPresent}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 transition-colors whitespace-nowrap shrink-0"
             >
-              <Play className="w-4 h-4 fill-current" />
-              Present to Class
+              <Presentation className="w-4 h-4" />
+              Projection Mode
             </button>
 
             <button

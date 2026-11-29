@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Columns2, Eye, EyeOff, Layers, RotateCcw, RotateCw } from 'lucide-react';
+import {
+  ArrowLeft,
+  Columns2,
+  Eye,
+  EyeOff,
+  FlipHorizontal2,
+  Layers,
+  RotateCcw,
+} from 'lucide-react';
 import { RatioFocus, TriangleOrientation } from '../types';
 import { MathDisplay } from './MathDisplay';
 
@@ -18,32 +26,27 @@ const ANCHOR_ANGLES = [
 const ORIENTATION_LIST: {
   id: TriangleOrientation;
   shortLabel: string;
-  label: string;
-  defaultSeparated: boolean;
+  description: string;
 }[] = [
   {
     id: 'standard',
-    shortLabel: 'Nested',
-    label: 'Standard · Nested at Shared θ',
-    defaultSeparated: false,
+    shortLabel: 'Upright',
+    description: 'θ at bottom-left, 90° at bottom-right',
   },
   {
     id: 'mirrored',
     shortLabel: 'Reflected',
-    label: 'Reflected · Separated Pair',
-    defaultSeparated: true,
+    description: 'Flipped horizontally — θ at bottom-right',
   },
   {
     id: 'rotated90',
     shortLabel: 'Rotated 90°',
-    label: 'Rotated 90° · Separated Pair',
-    defaultSeparated: true,
+    description: 'Rotated 90° — Adjacent vertical, Opposite horizontal',
   },
   {
     id: 'inverted',
     shortLabel: 'Inverted',
-    label: 'Inverted · Separated Pair',
-    defaultSeparated: true,
+    description: 'Flipped vertically — θ at top-left, 90° at top-right',
   },
 ];
 
@@ -58,7 +61,17 @@ interface TrianglePoints {
   C: Point; // 90 deg vertex
 }
 
-function outwardLabel(p: Point, q: Point, third: Point, dist: number): Point {
+function clamp(val: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, val));
+}
+
+function outwardLabel(
+  p: Point,
+  q: Point,
+  third: Point,
+  dist: number,
+  bounds: { minX: number; maxX: number; minY: number; maxY: number }
+): Point {
   const mx = (p.x + q.x) / 2;
   const my = (p.y + q.y) / 2;
   const dx = q.x - p.x;
@@ -70,7 +83,10 @@ function outwardLabel(p: Point, q: Point, third: Point, dist: number): Point {
     nx = -nx;
     ny = -ny;
   }
-  return { x: mx + nx * dist, y: my + ny * dist };
+  return {
+    x: clamp(mx + nx * dist, bounds.minX, bounds.maxX),
+    y: clamp(my + ny * dist, bounds.minY, bounds.maxY),
+  };
 }
 
 function renderRightAngleSquare(tri: TrianglePoints, size = 12) {
@@ -105,8 +121,8 @@ function getAngleArcData(tri: TrianglePoints, maxRadius = 34) {
   const ey = A.y + r * Math.sin(a2);
   const sweep = delta > 0 ? 1 : 0;
   const mid = a1 + delta / 2;
-  const lx = A.x + (r + 18) * Math.cos(mid);
-  const ly = A.y + (r + 18) * Math.sin(mid) + 4;
+  const lx = A.x + (r + 19) * Math.cos(mid);
+  const ly = A.y + (r + 19) * Math.sin(mid) + 4;
   return {
     fillD: `M ${A.x.toFixed(1)} ${A.y.toFixed(1)} L ${sx.toFixed(1)} ${sy.toFixed(1)} A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 ${sweep} ${ex.toFixed(1)} ${ey.toFixed(1)} Z`,
     strokeD: `M ${sx.toFixed(1)} ${sy.toFixed(1)} A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 ${sweep} ${ex.toFixed(1)} ${ey.toFixed(1)}`,
@@ -116,42 +132,20 @@ function getAngleArcData(tri: TrianglePoints, maxRadius = 34) {
 }
 
 /**
- * Builds nested (shared-vertex) triangle coordinates for any orientation when Nested mode is active.
+ * Builds nested (shared-vertex) upright triangle geometry inside 700x360 SVG.
  */
-function buildNestedGeometry(
-  orientation: TriangleOrientation,
-  pAdj: number,
-  pOpp: number
-): TrianglePoints {
-  if (orientation === 'inverted') {
-    const A = { x: 122, y: 66 };
-    const C = { x: A.x + pAdj, y: A.y };
-    const B = { x: C.x, y: C.y + pOpp };
-    return { A, B, C };
-  }
-  if (orientation === 'mirrored') {
-    const A = { x: 518, y: 274 };
-    const C = { x: A.x - pAdj, y: A.y };
-    const B = { x: C.x, y: C.y - pOpp };
-    return { A, B, C };
-  }
-  if (orientation === 'rotated90') {
-    const A = { x: 200, y: 276 };
-    const C = { x: A.x, y: A.y - pAdj };
-    const B = { x: C.x + pOpp, y: C.y };
-    return { A, B, C };
-  }
-  // 'standard' nested: theta at bottom-left, 90° at bottom-right
-  const A = { x: 122, y: 274 };
+function buildNestedGeometry(pAdj: number, pOpp: number): TrianglePoints {
+  const A = { x: 145, y: 292 };
   const C = { x: A.x + pAdj, y: A.y };
   const B = { x: C.x, y: C.y - pOpp };
   return { A, B, C };
 }
 
 /**
- * Builds visually separated pair geometry inside a 640x340 SVG:
- * - Left half: upright Reference Triangle (k = 1.0x)
- * - Right half: Scaled Triangle (k) in the active orientation ('standard', 'mirrored', 'rotated90', or 'inverted')
+ * Builds visually separated pair geometry inside a 700x360 SVG:
+ * - Left pane [24..310]: upright Reference Triangle (k = 1.0x)
+ * - Center divider x = 342 with similarity badge (∼ ×k)
+ * - Right pane [374..676]: Scaled Triangle (k) in the active orientation ('standard', 'mirrored', 'rotated90', 'inverted')
  */
 function buildSeparatedPair(
   orientation: TriangleOrientation,
@@ -161,8 +155,8 @@ function buildSeparatedPair(
   scaledOpp: number
 ): { refTri: TrianglePoints; scaledTri: TrianglePoints } {
   const refMaxW = 165;
-  const refMaxH = 180;
-  const rightMaxW = 195;
+  const refMaxH = 185;
+  const rightMaxW = 200;
   const rightMaxH = 195;
 
   const sW = orientation === 'rotated90' ? scaledOpp : scaledAdj;
@@ -181,20 +175,20 @@ function buildSeparatedPair(
   const aAdj = scaledAdj * pxPerCm;
   const aOpp = scaledOpp * pxPerCm;
 
-  // Left: Reference triangle centered in [45..265], bottom aligned around y=258
-  const refCenterX = 152;
-  const refBaseY = 258;
+  // Left: Reference triangle centered at x = 164, base at y = 278
+  const refCenterX = 164;
+  const refBaseY = 278;
   const refA = { x: refCenterX - rAdj / 2, y: refBaseY };
   const refC = { x: refCenterX + rAdj / 2, y: refBaseY };
   const refB = { x: refC.x, y: refBaseY - rOpp };
 
-  // Right: Scaled triangle centered in [365..600]
-  const rightCenterX = 482;
-  const rightMidY = 178;
+  // Right: Scaled triangle centered cleanly in right half around x = 528, y = 190
+  const rightCenterX = 528;
+  const rightMidY = 190;
 
   if (orientation === 'mirrored') {
     // Reflected horizontally: 90° at bottom-left, theta at bottom-right
-    const baseY = Math.min(272, rightMidY + aOpp / 2);
+    const baseY = Math.min(286, rightMidY + aOpp / 2);
     const C = { x: rightCenterX - aAdj / 2, y: baseY };
     const A = { x: rightCenterX + aAdj / 2, y: baseY };
     const B = { x: C.x, y: baseY - aOpp };
@@ -206,7 +200,7 @@ function buildSeparatedPair(
 
   if (orientation === 'inverted') {
     // Inverted vertically: theta at top-left, 90° at top-right, B below C
-    const topY = Math.max(70, rightMidY - aOpp / 2);
+    const topY = Math.max(76, rightMidY - aOpp / 2);
     const A = { x: rightCenterX - aAdj / 2, y: topY };
     const C = { x: rightCenterX + aAdj / 2, y: topY };
     const B = { x: C.x, y: topY + aOpp };
@@ -229,8 +223,8 @@ function buildSeparatedPair(
     };
   }
 
-  // 'standard' separated: upright orientation on right side too
-  const baseY = Math.min(272, rightMidY + aOpp / 2);
+  // 'standard' separated: upright orientation on right side, fully separated from reference triangle
+  const baseY = Math.min(286, rightMidY + aOpp / 2);
   const A = { x: rightCenterX - aAdj / 2, y: baseY };
   const C = { x: rightCenterX + aAdj / 2, y: baseY };
   const B = { x: C.x, y: baseY - aOpp };
@@ -267,21 +261,99 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
   const adjActive = ratioFocus === 'all' || ratioFocus === 'cos' || ratioFocus === 'tan';
   const hypActive = ratioFocus === 'all' || ratioFocus === 'sin' || ratioFocus === 'cos';
 
+  // Selecting any non-standard orientation guarantees separation from the reference triangle
   const selectOrientation = (next: TriangleOrientation) => {
     setOrientation(next);
-    // Automatically separate the pair whenever orientation is not the nested standard state
-    const meta = ORIENTATION_LIST.find((o) => o.id === next);
-    setSeparated(meta ? meta.defaultSeparated : true);
+    if (next !== 'standard') {
+      setSeparated(true);
+    }
   };
 
-  const cycleOrientation = () => {
+  // Flip Orientation button always reflects/rotates the scaled triangle while ensuring visual separation
+  const handleFlipOrientation = () => {
     const idx = ORIENTATION_LIST.findIndex((o) => o.id === orientation);
     const next = ORIENTATION_LIST[(idx + 1) % ORIENTATION_LIST.length].id;
-    selectOrientation(next);
+    setOrientation(next);
+    setSeparated(true);
+  };
+
+  // Switching to Nested snaps cleanly back to upright shared-vertex nesting
+  const handleSetLayout = (nextSeparated: boolean) => {
+    setSeparated(nextSeparated);
+    if (!nextSeparated) {
+      setOrientation('standard');
+    }
   };
 
   const currentOrientMeta =
     ORIENTATION_LIST.find((o) => o.id === orientation) ?? ORIENTATION_LIST[0];
+
+  // Dynamic visual side labels driven by Sine / Cosine / Tangent toggle & hidden-side challenge
+  const getDynamicLabels = (isReference: boolean) => {
+    const oVal = isReference ? baseOpp.toFixed(2) : hiddenSide === 'opp' ? '?' : `${opp.toFixed(2)} cm`;
+    const aVal = isReference ? baseAdj.toFixed(2) : hiddenSide === 'adj' ? '?' : `${adj.toFixed(2)} cm`;
+    const hVal = isReference ? '5.00' : hiddenSide === 'hyp' ? '?' : `${hyp.toFixed(2)} cm`;
+
+    const prefix = isReference ? { o: 'O₁', a: 'A₁', h: 'H₁' } : { o: 'O', a: 'A', h: 'H' };
+
+    if (ratioFocus === 'all') {
+      return {
+        opp: `${prefix.o} = ${oVal}`,
+        adj: `${prefix.a} = ${aVal}`,
+        hyp: `${prefix.h} = ${hVal}`,
+      };
+    }
+
+    return {
+      opp: oppActive
+        ? isReference
+          ? `Opp (${prefix.o}) = ${oVal}`
+          : `Opp = ${oVal}`
+        : isReference
+          ? prefix.o
+          : 'Opp',
+      adj: adjActive
+        ? isReference
+          ? `Adj (${prefix.a}) = ${aVal}`
+          : `Adj = ${aVal}`
+        : isReference
+          ? prefix.a
+          : 'Adj',
+      hyp: hypActive
+        ? isReference
+          ? `Hyp (${prefix.h}) = ${hVal}`
+          : `Hyp = ${hVal}`
+        : isReference
+          ? prefix.h
+          : 'Hyp',
+    };
+  };
+
+  // Dynamic KaTeX formula callout synced to active Sine / Cosine / Tangent toggle
+  const activeRatioEquation = (() => {
+    const oStr = hiddenSide === 'opp' ? '?' : opp.toFixed(2);
+    const aStr = hiddenSide === 'adj' ? '?' : adj.toFixed(2);
+    const hStr = hiddenSide === 'hyp' ? '?' : hyp.toFixed(2);
+
+    if (ratioFocus === 'sin') {
+      return useTrigNames
+        ? `\\sin(${angle}^\\circ) = \\frac{\\text{Opp}}{\\text{Hyp}} = \\frac{${baseOpp.toFixed(2)}}{5.00} = \\frac{${oStr}}{${hStr}} = ${sinVal.toFixed(3)}`
+        : `\\frac{\\text{Opposite}}{\\text{Hypotenuse}} = \\frac{${baseOpp.toFixed(2)}}{5.00} = \\frac{${oStr}}{${hStr}} = ${sinVal.toFixed(3)}`;
+    }
+    if (ratioFocus === 'cos') {
+      return useTrigNames
+        ? `\\cos(${angle}^\\circ) = \\frac{\\text{Adj}}{\\text{Hyp}} = \\frac{${baseAdj.toFixed(2)}}{5.00} = \\frac{${aStr}}{${hStr}} = ${cosVal.toFixed(3)}`
+        : `\\frac{\\text{Adjacent}}{\\text{Hypotenuse}} = \\frac{${baseAdj.toFixed(2)}}{5.00} = \\frac{${aStr}}{${hStr}} = ${cosVal.toFixed(3)}`;
+    }
+    if (ratioFocus === 'tan') {
+      return useTrigNames
+        ? `\\tan(${angle}^\\circ) = \\frac{\\text{Opp}}{\\text{Adj}} = \\frac{${baseOpp.toFixed(2)}}{${baseAdj.toFixed(2)}} = \\frac{${oStr}}{${aStr}} = ${tanVal.toFixed(3)}`
+        : `\\frac{\\text{Opposite}}{\\text{Adjacent}} = \\frac{${baseOpp.toFixed(2)}}{${baseAdj.toFixed(2)}} = \\frac{${oStr}}{${aStr}} = ${tanVal.toFixed(3)}`;
+    }
+    return useTrigNames
+      ? `\\theta = ${angle}^\\circ,\\quad k = ${scale.toFixed(1)}\\times \\quad\\Longrightarrow\\quad \\text{All side ratios stay invariant}`
+      : `\\theta = ${angle}^\\circ,\\quad k = ${scale.toFixed(1)}\\times \\quad\\Longrightarrow\\quad \\triangle_1 \\sim \\triangle_2`;
+  })();
 
   // Compute SVG geometry based on Separated vs Nested layout
   let nestedActive: TrianglePoints | null = null;
@@ -294,25 +366,12 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
     separatedRef = pair.refTri;
     separatedScaled = pair.scaledTri;
   } else {
-    const pxPerUnit = 26;
-    const rawX =
-      Math.max(
-        orientation === 'rotated90' ? opp : adj,
-        orientation === 'rotated90' ? baseOpp : baseAdj
-      ) * pxPerUnit;
-    const rawY =
-      Math.max(
-        orientation === 'rotated90' ? adj : opp,
-        orientation === 'rotated90' ? baseAdj : baseOpp
-      ) * pxPerUnit;
-    const fitScale = Math.min(1, 360 / Math.max(rawX, 1), 204 / Math.max(rawY, 1));
-    nestedActive = buildNestedGeometry(
-      orientation,
-      adj * pxPerUnit * fitScale,
-      opp * pxPerUnit * fitScale
-    );
+    const pxPerUnit = 28;
+    const rawX = Math.max(adj, baseAdj) * pxPerUnit;
+    const rawY = Math.max(opp, baseOpp) * pxPerUnit;
+    const fitScale = Math.min(1, 390 / Math.max(rawX, 1), 215 / Math.max(rawY, 1));
+    nestedActive = buildNestedGeometry(adj * pxPerUnit * fitScale, opp * pxPerUnit * fitScale);
     nestedGhost = buildNestedGeometry(
-      orientation,
       baseAdj * pxPerUnit * fitScale,
       baseOpp * pxPerUnit * fitScale
     );
@@ -323,19 +382,29 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
   const renderColourCodedTriangle = (
     tri: TrianglePoints,
     sideValues: { opp: string; adj: string; hyp: string },
+    bounds: { minX: number; maxX: number; minY: number; maxY: number },
     isReferenceMuted = false
   ) => {
     const angleArc = getAngleArcData(tri, isReferenceMuted ? 26 : 34);
-    const oppPos = outwardLabel(tri.B, tri.C, tri.A, isReferenceMuted ? 24 : 28);
-    const adjPos = outwardLabel(tri.A, tri.C, tri.B, isReferenceMuted ? 22 : 24);
-    const hypPos = outwardLabel(tri.A, tri.B, tri.C, isReferenceMuted ? 22 : 24);
-    const strokeW = isReferenceMuted ? 2.4 : 3.6;
+    const oppPos = outwardLabel(tri.B, tri.C, tri.A, isReferenceMuted ? 26 : 30, bounds);
+    const adjPos = outwardLabel(tri.A, tri.C, tri.B, isReferenceMuted ? 24 : 26, bounds);
+    const hypPos = outwardLabel(tri.A, tri.B, tri.C, isReferenceMuted ? 24 : 26, bounds);
+    const strokeW = isReferenceMuted ? 2.5 : 3.8;
+    const activeFontSize = isReferenceMuted ? '12' : '13.5';
+    const dimFontSize = '11.5';
+
+    const labelHaloStyle: React.CSSProperties = {
+      paintOrder: 'stroke',
+      stroke: '#F8FAFC',
+      strokeWidth: '4px',
+      strokeLinejoin: 'round',
+    };
 
     return (
       <g>
         <polygon
           points={`${tri.A.x.toFixed(1)},${tri.A.y.toFixed(1)} ${tri.C.x.toFixed(1)},${tri.C.y.toFixed(1)} ${tri.B.x.toFixed(1)},${tri.B.y.toFixed(1)}`}
-          fill={isReferenceMuted ? 'rgba(100, 116, 139, 0.05)' : 'rgba(15, 23, 42, 0.03)'}
+          fill={isReferenceMuted ? 'rgba(100, 116, 139, 0.05)' : 'rgba(15, 23, 42, 0.035)'}
           stroke="none"
         />
 
@@ -357,6 +426,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
           fontSize={isReferenceMuted ? '12.5' : '14'}
           fontWeight="700"
           fill="var(--svg-warm)"
+          style={labelHaloStyle}
         >
           {angle}°
         </text>
@@ -397,14 +467,15 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
           strokeLinecap="round"
         />
 
-        {/* Side Labels */}
+        {/* Dynamic Side Labels */}
         <text
           x={oppPos.x.toFixed(1)}
           y={(oppPos.y + 4).toFixed(1)}
           textAnchor="middle"
-          fontSize={isReferenceMuted ? '12.5' : '13.5'}
-          fontWeight="700"
+          fontSize={oppActive ? activeFontSize : dimFontSize}
+          fontWeight={oppActive ? '700' : '600'}
           fill={oppActive ? 'var(--side-opp)' : 'var(--side-dim)'}
+          style={labelHaloStyle}
         >
           {sideValues.opp}
         </text>
@@ -413,9 +484,10 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
           x={adjPos.x.toFixed(1)}
           y={(adjPos.y + 4).toFixed(1)}
           textAnchor="middle"
-          fontSize={isReferenceMuted ? '12.5' : '13.5'}
-          fontWeight="700"
+          fontSize={adjActive ? activeFontSize : dimFontSize}
+          fontWeight={adjActive ? '700' : '600'}
           fill={adjActive ? 'var(--side-adj)' : 'var(--side-dim)'}
+          style={labelHaloStyle}
         >
           {sideValues.adj}
         </text>
@@ -424,9 +496,10 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
           x={hypPos.x.toFixed(1)}
           y={(hypPos.y + 4).toFixed(1)}
           textAnchor="middle"
-          fontSize={isReferenceMuted ? '12.5' : '13.5'}
-          fontWeight="700"
+          fontSize={hypActive ? activeFontSize : dimFontSize}
+          fontWeight={hypActive ? '700' : '600'}
           fill={hypActive ? 'var(--side-hyp)' : 'var(--side-dim)'}
+          style={labelHaloStyle}
         >
           {sideValues.hyp}
         </text>
@@ -449,7 +522,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
           </h1>
           <p className="mt-2 text-sm md:text-[15px] text-slate-600 leading-relaxed">
             {useTrigNames
-              ? 'Toggle Sine, Cosine, or Tangent to spotlight colour-coded sides (O, A, H), and flip triangle orientation to separate the pair and prove side names depend only on angle θ.'
+              ? 'Toggle Sine, Cosine, or Tangent to update triangle labels dynamically, and use Flip Orientation to reflect or rotate the scaled triangle side-by-side with the reference triangle.'
               : 'Explore before naming sin, cos, or tan: drag Scale Factor (k) and flip triangle orientation while students see which lengths scale and which O, A, H ratios stay constant.'}
           </p>
         </div>
@@ -499,48 +572,103 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
         </div>
       </div>
 
-      {/* Stage Controls Strip: Sine/Cosine/Tangent Toggle + Orientation & Layout Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
-        {/* Sine / Cosine / Tangent Toggle */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500">Ratio Focus:</span>
+      {/* Dedicated Interactive Control Panel: Sine/Cosine/Tangent Toggles + Flip Orientation & Layout */}
+      <section
+        aria-label="Ratio Explorer Control Panel"
+        className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4"
+      >
+        {/* Sine / Cosine / Tangent Toggle Group */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
+            Active Ratio:
+          </span>
           <div
-            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-200/75 rounded-lg"
-            role="tablist"
-            aria-label="Toggle Sine, Cosine, or Tangent"
+            className="inline-flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="Toggle Sine, Cosine, or Tangent ratio highlight"
           >
-            {(
-              [
-                { id: 'all', label: 'All Sides' },
-                { id: 'sin', label: useTrigNames ? 'Sine (O / H)' : 'O / H' },
-                { id: 'cos', label: useTrigNames ? 'Cosine (A / H)' : 'A / H' },
-                { id: 'tan', label: useTrigNames ? 'Tangent (O / A)' : 'O / A' },
-              ] as { id: RatioFocus; label: string }[]
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                role="tab"
-                aria-selected={ratioFocus === opt.id}
-                onClick={() => setRatioFocus(opt.id)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                  ratioFocus === opt.id
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+            <button
+              type="button"
+              aria-pressed={ratioFocus === 'all'}
+              onClick={() => setRatioFocus('all')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                ratioFocus === 'all'
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400'
+              }`}
+            >
+              All Sides
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={ratioFocus === 'sin'}
+              onClick={() => setRatioFocus((prev) => (prev === 'sin' ? 'all' : 'sin'))}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                ratioFocus === 'sin'
+                  ? 'bg-rose-50 text-slate-900 border-[var(--side-opp)] ring-1 ring-rose-300'
+                  : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400'
+              }`}
+            >
+              <span>{useTrigNames ? 'Sine' : 'Ratio 1'}</span>
+              <span className="font-mono-num text-[11px]">
+                (<span className="text-[var(--side-opp)] font-bold">O</span>/
+                <span className="text-[var(--side-hyp)] font-bold">H</span>)
+              </span>
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={ratioFocus === 'cos'}
+              onClick={() => setRatioFocus((prev) => (prev === 'cos' ? 'all' : 'cos'))}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                ratioFocus === 'cos'
+                  ? 'bg-teal-50 text-slate-900 border-[var(--side-adj)] ring-1 ring-teal-300'
+                  : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400'
+              }`}
+            >
+              <span>{useTrigNames ? 'Cosine' : 'Ratio 2'}</span>
+              <span className="font-mono-num text-[11px]">
+                (<span className="text-[var(--side-adj)] font-bold">A</span>/
+                <span className="text-[var(--side-hyp)] font-bold">H</span>)
+              </span>
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={ratioFocus === 'tan'}
+              onClick={() => setRatioFocus((prev) => (prev === 'tan' ? 'all' : 'tan'))}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                ratioFocus === 'tan'
+                  ? 'bg-amber-50 text-slate-900 border-amber-500 ring-1 ring-amber-300'
+                  : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400'
+              }`}
+            >
+              <span>{useTrigNames ? 'Tangent' : 'Ratio 3'}</span>
+              <span className="font-mono-num text-[11px]">
+                (<span className="text-[var(--side-opp)] font-bold">O</span>/
+                <span className="text-[var(--side-adj)] font-bold">A</span>)
+              </span>
+            </button>
           </div>
         </div>
 
-        {/* Orientation Toggle + Nested/Separated Layout Switch */}
+        {/* Flip Orientation & Separation Controls */}
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleFlipOrientation}
+            title="Reflect or rotate the scaled triangle while keeping it visually separated from the reference triangle"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 transition-colors whitespace-nowrap"
+          >
+            <FlipHorizontal2 className="w-3.5 h-3.5" />
+            Flip Orientation
+          </button>
+
           <div
-            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-200/75 rounded-lg"
+            className="inline-flex items-center gap-1 p-1 bg-slate-200/75 rounded-lg"
             role="tablist"
-            aria-label="Select triangle orientation"
+            aria-label="Triangle orientation"
           >
             {ORIENTATION_LIST.map((o) => (
               <button
@@ -549,7 +677,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
                 role="tab"
                 aria-selected={orientation === o.id}
                 onClick={() => selectOrientation(o.id)}
-                className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                   orientation === o.id
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -560,34 +688,40 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={cycleOrientation}
-            title="Flip to next triangle orientation"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:border-teal-600 hover:text-teal-800 transition-colors whitespace-nowrap"
+          <div
+            className="inline-flex items-center gap-1 p-1 bg-slate-200/75 rounded-lg"
+            role="tablist"
+            aria-label="Pair layout"
           >
-            <RotateCw className="w-3.5 h-3.5 text-teal-700" />
-            Flip Orientation
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSeparated((v) => !v)}
-            title="Toggle between separated side-by-side pair and nested shared vertex"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:border-teal-600 transition-colors whitespace-nowrap"
-          >
-            {separated ? (
-              <>
-                <Columns2 className="w-3.5 h-3.5 text-teal-700" />
-                Separated Pair
-              </>
-            ) : (
-              <>
-                <Layers className="w-3.5 h-3.5 text-teal-700" />
-                Nested Pair
-              </>
-            )}
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={separated}
+              onClick={() => handleSetLayout(true)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                separated
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Columns2 className="w-3.5 h-3.5" />
+              Separated
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!separated}
+              onClick={() => handleSetLayout(false)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                !separated
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              Nested
+            </button>
+          </div>
 
           <button
             type="button"
@@ -599,21 +733,21 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
               setSeparated(false);
               setHiddenSide('none');
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Reset
           </button>
         </div>
-      </div>
+      </section>
 
       {/* Two-Zone Sandbox Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-7 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.48fr_1fr] gap-7 items-start">
         {/* Left Zone: Interactive Colour-Coded Triangle Stage */}
         <div className="space-y-4">
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 md:p-5">
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 md:p-5 space-y-3">
             {/* Consistent CSS-Variable Colour Legend for O, A, H */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-2 border-b border-slate-200/80 text-xs font-semibold">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/80 text-xs font-semibold">
               <div className="flex flex-wrap items-center gap-4">
                 <span
                   className={`inline-flex items-center gap-1.5 ${
@@ -650,12 +784,22 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
                 </span>
               </div>
               <span className="text-slate-500 font-medium">
-                {separated ? `${currentOrientMeta.shortLabel} · Separated` : `${currentOrientMeta.shortLabel} · Nested`}
+                {separated
+                  ? `${currentOrientMeta.shortLabel} · Visually Separated Pair`
+                  : 'Upright · Nested at Shared θ'}
+              </span>
+            </div>
+
+            {/* Live Dynamic Ratio Formula Strip */}
+            <div className="bg-white border border-slate-200/90 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 overflow-x-auto">
+              <MathDisplay expr={activeRatioEquation} className="text-sm md:text-base text-slate-900" />
+              <span className="text-xs text-slate-500 whitespace-nowrap">
+                {currentOrientMeta.description}
               </span>
             </div>
 
             <svg
-              viewBox="0 0 640 340"
+              viewBox="0 0 700 360"
               className="w-full h-auto block"
               role="img"
               aria-label={`Interactive colour-coded similar triangle pair at ${angle} degrees, scale ${scale.toFixed(1)}, orientation ${currentOrientMeta.shortLabel}`}
@@ -664,7 +808,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
                 /* SEPARATED PAIR MODE */
                 <g>
                   <text
-                    x="152"
+                    x="164"
                     y="24"
                     textAnchor="middle"
                     fontSize="12.5"
@@ -674,39 +818,39 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
                     Reference Triangle (k = 1.0×)
                   </text>
                   <text
-                    x="482"
+                    x="528"
                     y="24"
                     textAnchor="middle"
                     fontSize="12.5"
                     fontWeight="700"
                     fill="var(--svg-accent)"
                   >
-                    Scaled Triangle (k = {scale.toFixed(1)}×)
+                    Scaled Triangle · {currentOrientMeta.shortLabel} (k = {scale.toFixed(1)}×)
                   </text>
 
                   {/* Center divider + similarity symbol */}
                   <line
-                    x1="312"
+                    x1="342"
                     y1="44"
-                    x2="312"
-                    y2="316"
+                    x2="342"
+                    y2="338"
                     stroke="var(--svg-grid)"
                     strokeWidth="1.2"
                     strokeDasharray="4 4"
                   />
                   <rect
-                    x="286"
-                    y="152"
-                    width="52"
-                    height="46"
+                    x="314"
+                    y="162"
+                    width="56"
+                    height="48"
                     rx="10"
                     fill="#F8FAFC"
                     stroke="var(--svg-grid)"
                     strokeWidth="1.2"
                   />
                   <text
-                    x="312"
-                    y="174"
+                    x="342"
+                    y="185"
                     textAnchor="middle"
                     fontSize="20"
                     fontWeight="700"
@@ -715,8 +859,8 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
                     ∼
                   </text>
                   <text
-                    x="312"
-                    y="191"
+                    x="342"
+                    y="202"
                     textAnchor="middle"
                     fontSize="11.5"
                     fontWeight="700"
@@ -728,22 +872,16 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
                   {/* Left: Reference Triangle (k = 1.0) */}
                   {renderColourCodedTriangle(
                     separatedRef,
-                    {
-                      opp: `O₁=${baseOpp.toFixed(2)}`,
-                      adj: `A₁=${baseAdj.toFixed(2)}`,
-                      hyp: `H₁=5.00`,
-                    },
+                    getDynamicLabels(true),
+                    { minX: 54, maxX: 294, minY: 44, maxY: 336 },
                     true
                   )}
 
                   {/* Right: Scaled & Re-Oriented Triangle */}
                   {renderColourCodedTriangle(
                     separatedScaled,
-                    {
-                      opp: hiddenSide === 'opp' ? 'O = ?' : `O=${opp.toFixed(2)}`,
-                      adj: hiddenSide === 'adj' ? 'A = ?' : `A=${adj.toFixed(2)}`,
-                      hyp: hiddenSide === 'hyp' ? 'H = ?' : `H=${hyp.toFixed(2)}`,
-                    },
+                    getDynamicLabels(false),
+                    { minX: 392, maxX: 650, minY: 44, maxY: 336 },
                     false
                   )}
                 </g>
@@ -763,16 +901,13 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
 
                     {renderColourCodedTriangle(
                       nestedActive,
-                      {
-                        opp: hiddenSide === 'opp' ? 'O = ?' : `O = ${opp.toFixed(2)} cm`,
-                        adj: hiddenSide === 'adj' ? 'A = ?' : `A = ${adj.toFixed(2)} cm`,
-                        hyp: hiddenSide === 'hyp' ? 'H = ?' : `H = ${hyp.toFixed(2)} cm`,
-                      },
+                      getDynamicLabels(false),
+                      { minX: 64, maxX: 640, minY: 46, maxY: 338 },
                       false
                     )}
 
                     <text
-                      x="624"
+                      x="680"
                       y="24"
                       textAnchor="end"
                       fontSize="12"
@@ -895,7 +1030,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
             </div>
           </div>
 
-          {/* Live Constant Ratio Readouts (using matching CSS variable colours) */}
+          {/* Live Constant Ratio Readouts (clicking toggles active Sine / Cosine / Tangent focus) */}
           <div className="space-y-2.5 pt-4 border-t border-slate-100">
             <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
               <span>
@@ -908,7 +1043,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
               </span>
             </div>
 
-            {/* O / H */}
+            {/* O / H — Sine */}
             <button
               type="button"
               onClick={() => setRatioFocus(ratioFocus === 'sin' ? 'all' : 'sin')}
@@ -941,7 +1076,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
               </div>
             </button>
 
-            {/* A / H */}
+            {/* A / H — Cosine */}
             <button
               type="button"
               onClick={() => setRatioFocus(ratioFocus === 'cos' ? 'all' : 'cos')}
@@ -974,7 +1109,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
               </div>
             </button>
 
-            {/* O / A */}
+            {/* O / A — Tangent */}
             <button
               type="button"
               onClick={() => setRatioFocus(ratioFocus === 'tan' ? 'all' : 'tan')}

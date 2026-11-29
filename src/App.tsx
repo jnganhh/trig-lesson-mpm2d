@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { ArrowLeft, Plus, Presentation } from 'lucide-react';
 import { CategoryId, ProblemString, ViewName } from './types';
 import { DEFAULT_STRINGS } from './data/problemStrings';
 import { generateStringVariant } from './utils/stringGenerator';
@@ -12,7 +12,7 @@ import { LibraryView, StringCard } from './components/LibraryView';
 import { DetailView } from './components/DetailView';
 import { RatioExplorerView } from './components/RatioExplorerView';
 import { PracticeView } from './components/PracticeView';
-import { PresentMode } from './components/PresentMode';
+import { PresentMode, ProjectionLayoutMode } from './components/PresentMode';
 import { GuideModal } from './components/GuideModal';
 import { CustomStringModal } from './components/CustomStringModal';
 import { toPlainMath } from './components/MathDisplay';
@@ -47,6 +47,12 @@ export default function App() {
   const [generatedVariants, setGeneratedVariants] = useState<Record<string, ProblemString>>({});
 
   const [presentOpen, setPresentOpen] = useState(false);
+  const [projectionSource, setProjectionSource] = useState<'all' | 'filtered' | 'saved' | 'custom'>(
+    'all'
+  );
+  const [projectionStartIndex, setProjectionStartIndex] = useState(0);
+  const [projectionDisplayMode, setProjectionDisplayMode] =
+    useState<ProjectionLayoutMode>('whole');
   const [presentingOverride, setPresentingOverride] = useState<ProblemString | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
@@ -119,6 +125,32 @@ export default function App() {
     if (!activeString?.nextId) return null;
     return allStrings.find((s) => s.id === activeString.nextId) ?? null;
   }, [allStrings, activeString]);
+
+  const projectionStrings = useMemo(() => {
+    if (projectionSource === 'custom' && presentingOverride) {
+      return [presentingOverride];
+    }
+    if (projectionSource === 'filtered') {
+      return filteredStrings;
+    }
+    if (projectionSource === 'saved') {
+      return savedStrings;
+    }
+    return allStrings;
+  }, [allStrings, filteredStrings, presentingOverride, projectionSource, savedStrings]);
+
+  const openProjectionMode = (
+    source: 'all' | 'filtered' | 'saved' | 'custom',
+    startIndex = 0,
+    mode: ProjectionLayoutMode = 'whole',
+    customOverride: ProblemString | null = null
+  ) => {
+    setProjectionSource(source);
+    setProjectionStartIndex(startIndex);
+    setProjectionDisplayMode(mode);
+    setPresentingOverride(customOverride);
+    setPresentOpen(true);
+  };
 
   const navigateTo = (nextView: ViewName, stringId?: string) => {
     if (stringId) setActiveStringId(stringId);
@@ -324,6 +356,7 @@ export default function App() {
             onOpenString={(id) => navigateTo('detail', id)}
             onToggleBookmark={toggleBookmark}
             onLaunchExplorer={() => navigateTo('explorer')}
+            onLaunchProjection={() => openProjectionMode('filtered', 0, 'whole')}
           />
         )}
 
@@ -338,12 +371,14 @@ export default function App() {
             onToggleMoves={setShowMoves}
             onBack={() => navigateTo('library')}
             onPresent={() => {
-              setPresentingOverride(null);
-              setPresentOpen(true);
+              const idx = Math.max(
+                0,
+                allStrings.findIndex((s) => s.id === activeString.id)
+              );
+              openProjectionMode('all', idx, 'whole');
             }}
             onPresentCustomSet={(tempStr) => {
-              setPresentingOverride(tempStr);
-              setPresentOpen(true);
+              openProjectionMode('custom', 0, 'whole', tempStr);
             }}
             onSaveGeneratedString={handleSaveCustomString}
             onToggleBookmark={() => toggleBookmark(activeString.id)}
@@ -385,14 +420,26 @@ export default function App() {
                   trigonometry unit.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => navigateTo('library')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                Browse Full Library
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {savedStrings.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => openProjectionMode('saved', 0, 'whole')}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 transition-colors whitespace-nowrap"
+                  >
+                    <Presentation className="w-4 h-4" />
+                    Projection Mode
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => navigateTo('library')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  Browse Full Library
+                </button>
+              </div>
             </div>
 
             {savedStrings.length === 0 ? (
@@ -439,20 +486,25 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Classroom Present Mode Overlay */}
-      {presentOpen && (presentingOverride || activeString) && (
+      {/* Classroom Projection Mode Overlay */}
+      {presentOpen && projectionStrings.length > 0 && (
         <PresentMode
-          str={presentingOverride || activeString!}
+          strings={projectionStrings}
+          initialIndex={projectionStartIndex}
+          initialDisplayMode={projectionDisplayMode}
           onRegenerate={
-            !presentingOverride && activeString && !activeString.isCustom
-              ? () => handleGenerateVariant(activeString.id)
+            projectionSource !== 'custom'
+              ? (stringId) => handleGenerateVariant(stringId)
               : undefined
           }
-          onExit={(completed) => {
+          onExit={(completed, lastStringId) => {
             setPresentOpen(false);
             setPresentingOverride(null);
+            if (lastStringId && view === 'detail' && projectionSource !== 'custom') {
+              setActiveStringId(lastStringId);
+            }
             if (completed) {
-              showToast('Problem string complete!');
+              showToast('Projection sequence complete!');
             }
           }}
         />
