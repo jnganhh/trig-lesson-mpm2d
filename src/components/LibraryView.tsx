@@ -33,11 +33,11 @@ export const StringCard: React.FC<StringCardProps> = ({
       }}
       tabIndex={0}
       role="button"
-      className="group bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4 transition-all duration-150 hover:border-teal-600/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 cursor-pointer text-left"
+      className="group bg-paper border border-earth-200 rounded-xl p-5 flex flex-col gap-4 transition-all duration-150 hover:border-fern-600/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fern-600 cursor-pointer text-left"
     >
       {/* Top unboxed metadata + bookmark */}
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs font-medium text-slate-500">
+        <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs font-medium text-earth-500">
           <span className={`font-semibold ${meta.accentText}`}>{meta.label}</span>
           <span aria-hidden="true">·</span>
           <span>{str.problems.length} problems</span>
@@ -54,8 +54,8 @@ export const StringCard: React.FC<StringCardProps> = ({
           title={isSaved ? 'Remove from My Plan' : 'Save to My Plan'}
           className={`w-9 h-9 -mt-1 -mr-1 rounded-lg grid place-items-center transition-colors shrink-0 ${
             isSaved
-              ? 'text-amber-700 bg-amber-50 hover:bg-amber-100'
-              : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+              ? 'text-ochre-700 bg-ochre-50 hover:bg-ochre-100'
+              : 'text-earth-400 hover:text-earth-700 hover:bg-earth-100'
           }`}
         >
           <Bookmark className="w-4 h-4" fill={isSaved ? 'currentColor' : 'none'} />
@@ -64,23 +64,23 @@ export const StringCard: React.FC<StringCardProps> = ({
 
       {/* Title & Big Idea */}
       <div>
-        <h3 className="font-serif-display text-xl font-bold text-slate-900 leading-snug group-hover:text-teal-800 transition-colors">
+        <h3 className="font-serif-display text-xl font-bold text-earth-900 leading-snug group-hover:text-fern-800 transition-colors">
           {str.title}
         </h3>
-        <p className="mt-1.5 text-sm text-slate-600 leading-relaxed line-clamp-3">
+        <p className="mt-1.5 text-sm text-earth-600 leading-relaxed line-clamp-3">
           {str.bigIdea}
         </p>
       </div>
 
       {/* Hairline-separated Math Preview (no nested heavy box clutter) */}
-      <div className="pt-3.5 border-t border-slate-100 flex items-center justify-between gap-4">
+      <div className="pt-3.5 border-t border-earth-100 flex items-center justify-between gap-4">
         <div className="flex flex-col gap-2 min-w-0 flex-1">
           {previewProbs.map((p, idx) => (
-            <div key={idx} className="flex items-baseline gap-2 text-sm text-slate-800 truncate">
-              <span className="font-mono-num text-xs font-semibold text-slate-400 shrink-0">
+            <div key={idx} className="flex items-baseline gap-2 text-sm text-earth-800 truncate">
+              <span className="font-mono-num text-xs font-semibold text-earth-400 shrink-0">
                 {idx + 1}.
               </span>
-              <MathDisplay expr={p.expr} className="text-[0.95rem] text-slate-900" />
+              <MathDisplay expr={p.expr} className="text-[0.95rem] text-earth-900" />
             </div>
           ))}
         </div>
@@ -92,12 +92,12 @@ export const StringCard: React.FC<StringCardProps> = ({
       </div>
 
       {/* Bottom meta row */}
-      <div className="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+      <div className="mt-auto pt-3 border-t border-earth-100 flex items-center justify-between text-xs text-earth-500">
         <span className="truncate">
           {str.noCalc ? 'No-calculator mental maths' : 'Calculator optional'}
           {str.standards.length > 0 ? ` · ${str.standards[0]}` : ''}
         </span>
-        <span className="inline-flex items-center gap-1 font-semibold text-teal-700 shrink-0 whitespace-nowrap group-hover:translate-x-0.5 transition-transform">
+        <span className="inline-flex items-center gap-1 font-semibold text-fern-700 shrink-0 whitespace-nowrap group-hover:translate-x-0.5 transition-transform">
           Open <ArrowRight className="w-3.5 h-3.5" />
         </span>
       </div>
@@ -137,16 +137,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   return (
     <div className="space-y-8">
       {/* Hero + 4-Stage Learning Progression */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 md:p-8">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-7 border-b border-slate-100">
+      <section className="bg-linear-to-br from-fern-100 via-fern-50 to-paper border border-fern-200 rounded-2xl p-6 md:p-8">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-7 border-b border-earth-100">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold text-teal-700 mb-2">
+            <p className="text-xs font-semibold text-fern-700 mb-2">
               Ontario Mathematics Curriculum · Grade 9 MTH1W &amp; Grade 10 MPM2D
             </p>
-            <h1 className="font-serif-display text-3xl md:text-[2.25rem] font-bold text-slate-900 leading-tight [text-wrap:balance]">
+            <h1 className="font-serif-display text-3xl md:text-[2.25rem] font-bold text-earth-900 leading-tight [text-wrap:balance]">
               Problem Strings That Bridge Algebra to Trigonometry
             </h1>
-            <p className="mt-3 text-[15px] text-slate-600 leading-relaxed max-w-[65ch]">
+            <p className="mt-3 text-[15px] text-earth-600 leading-relaxed max-w-[65ch]">
               Carefully sequenced 10–15 minute warm-up routines that develop proportional algebra
               fluency, connect it directly to similar triangles, and make sine, cosine, and tangent
               intuitive before students reach for a calculator.
@@ -156,11 +156,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <button
               type="button"
               onClick={onLaunchExplorer}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 hover:border-teal-600 hover:text-teal-800 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-3 sm:px-5 py-2.5 rounded-lg border border-earth-300 bg-paper text-sm font-semibold text-earth-800 hover:bg-earth-50 hover:border-fern-600 hover:text-fern-800 transition-colors text-left"
             >
-              <SlidersHorizontal className="w-4 h-4 text-teal-700" />
+              <SlidersHorizontal className="w-4 h-4 shrink-0 text-fern-700" />
               Launch Triangle Scaler Demo
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4 shrink-0" />
             </button>
           </div>
         </div>
@@ -174,22 +174,22 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 key={stage.id}
                 type="button"
                 onClick={() => onSelectCategory(isActive ? 'all' : stage.id)}
-                className={`text-left p-4 rounded-xl border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                className={`text-left p-4 rounded-xl border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fern-600 ${
                   isActive
-                    ? 'border-teal-600 bg-teal-50/70'
-                    : 'border-slate-200 bg-slate-50/60 hover:border-slate-300 hover:bg-white'
+                    ? 'border-fern-600 bg-fern-50/70'
+                    : 'border-earth-200 bg-earth-50/60 hover:border-earth-300 hover:bg-paper'
                 }`}
               >
-                <div className="text-xs font-semibold text-slate-500">
-                  <span className={isActive ? 'text-teal-700' : stage.accentText}>
+                <div className="text-xs font-semibold text-earth-500">
+                  <span className={isActive ? 'text-fern-700' : stage.accentText}>
                     {stage.stageNum}
                   </span>{' '}
                   · {stage.stageTag}
                 </div>
-                <div className="mt-1 font-semibold text-sm text-slate-900">
+                <div className="mt-1 font-semibold text-sm text-earth-900">
                   {stage.shortLabel}
                 </div>
-                <p className="mt-1 text-xs text-slate-600 leading-relaxed">{stage.description}</p>
+                <p className="mt-1 text-xs text-earth-600 leading-relaxed">{stage.description}</p>
               </button>
             );
           })}
@@ -199,19 +199,19 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       {/* Search & Segmented Filter Toolbar */}
       <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-earth-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search strings (e.g. denominator, nested, tangent, 30°, slope)..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+            className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-earth-300 bg-paper text-sm text-earth-900 placeholder:text-earth-400 focus:outline-none focus:border-fern-600 focus:ring-2 focus:ring-fern-600/15"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg"
+            className="inline-flex flex-wrap items-center gap-1 p-1 bg-earth-200/70 rounded-lg"
             role="tablist"
             aria-label="Filter problem strings by stage"
           >
@@ -222,8 +222,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               onClick={() => onSelectCategory('all')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                 activeCategory === 'all'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-paper text-earth-900 shadow-xs'
+                  : 'text-earth-600 hover:text-earth-900'
               }`}
             >
               All Strings
@@ -237,8 +237,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 onClick={() => onSelectCategory(st.id)}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   activeCategory === st.id
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-paper text-earth-900 shadow-xs'
+                    : 'text-earth-600 hover:text-earth-900'
                 }`}
               >
                 {st.label}
@@ -252,8 +252,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             aria-pressed={onlyNoCalc}
             className={`px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
               onlyNoCalc
-                ? 'bg-slate-900 text-white border-slate-900'
-                : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400'
+                ? 'bg-earth-900 text-white border-earth-900'
+                : 'bg-paper text-earth-700 border-earth-300 hover:border-earth-400'
             }`}
           >
             No-Calculator Only
@@ -263,17 +263,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
       {/* Problem Strings Grid */}
       {strings.length === 0 ? (
-        <div className="bg-white border border-dashed border-slate-300 rounded-2xl py-16 px-6 text-center">
-          <h3 className="font-serif-display text-xl font-bold text-slate-900">
+        <div className="bg-paper border border-dashed border-earth-300 rounded-2xl py-16 px-6 text-center">
+          <h3 className="font-serif-display text-xl font-bold text-earth-900">
             No problem strings match that filter
           </h3>
-          <p className="mt-1.5 text-sm text-slate-600">
+          <p className="mt-1.5 text-sm text-earth-600">
             Try clearing your search query or selecting another stage in the progression.
           </p>
           <button
             type="button"
             onClick={onResetFilters}
-            className="mt-5 px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors"
+            className="mt-5 px-4 py-2 rounded-lg border border-earth-300 bg-paper text-sm font-semibold text-earth-800 hover:bg-earth-50 transition-colors"
           >
             Reset Filters
           </button>

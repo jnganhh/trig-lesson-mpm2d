@@ -321,7 +321,7 @@ export const GeometryDiagram: React.FC<GeometryDiagramProps> = ({ spec, classNam
       >
         <polygon
           points={`${ax},${ay} ${c2x},${c2y} ${b2x},${b2y}`}
-          fill="rgba(100,116,139,0.06)"
+          fill="var(--svg-reference-fill)"
           stroke="var(--svg-ink)"
           strokeWidth="2.2"
           strokeLinejoin="round"

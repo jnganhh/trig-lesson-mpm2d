@@ -194,18 +194,18 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
   return (
     <div className="space-y-6 print-only-full">
       {/* Header + Mode Switcher */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 md:p-7 space-y-5 no-print">
+      <section className="bg-paper border border-earth-200 rounded-2xl p-6 md:p-7 space-y-5 no-print">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold text-teal-700 mb-1.5">
+            <p className="text-xs font-semibold text-fern-700 mb-1.5">
               Classroom Practice &amp; Discovery Studio · MPM2D
             </p>
-            <h1 className="font-serif-display text-2xl md:text-3xl font-bold text-slate-900 [text-wrap:balance]">
+            <h1 className="font-serif-display text-2xl md:text-3xl font-bold text-earth-900 [text-wrap:balance]">
               {config.mode === 'similar'
                 ? 'Explore & Solve Using Similar Triangles (No Trig Required)'
                 : 'Practice Solving Primary Trig Equations'}
             </h1>
-            <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+            <p className="mt-2 text-sm text-earth-600 leading-relaxed">
               {config.mode === 'similar'
                 ? 'Students solve for missing sides (numerator or denominator) and discover unknown angles purely by scaling a colour-coded Reference Similar Triangle—building deep conceptual readiness before sin, cos, and tan.'
                 : 'Generate unlimited practice equations like 1/x = sin 30° or x/2 = sin 48° with unknowns in the numerator, denominator, or angle θ, with instant diagnostic feedback.'}
@@ -215,7 +215,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {/* Sub-view Switch: Interactive vs Practice Sheet */}
             <div
-              className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg"
+              className="inline-flex items-center gap-1 p-1 bg-earth-100 rounded-lg"
               role="tablist"
               aria-label="Practice format"
             >
@@ -226,8 +226,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                 onClick={() => setSubView('interactive')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                   subView === 'interactive'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-paper text-earth-900 shadow-xs'
+                    : 'text-earth-600 hover:text-earth-900'
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
@@ -240,8 +240,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                 onClick={() => setSubView('worksheet')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                   subView === 'worksheet'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-paper text-earth-900 shadow-xs'
+                    : 'text-earth-600 hover:text-earth-900'
                 }`}
               >
                 <FileText className="w-3.5 h-3.5" />
@@ -252,11 +252,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
         </div>
 
         {/* Pedagogical Mode + Configuration Controls */}
-        <div className="pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="pt-4 border-t border-earth-100 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           {/* 1. Approach Mode */}
           <div>
-            <div className="text-xs font-semibold text-slate-500 mb-1.5">1. Method / Approach</div>
-            <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg">
+            <div className="text-xs font-semibold text-earth-500 mb-1.5">1. Method / Approach</div>
+            <div className="grid grid-cols-2 gap-1 p-1 bg-earth-100 rounded-lg">
               {(
                 [
                   { id: 'similar', label: 'Similar Triangles' },
@@ -269,8 +269,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                   onClick={() => updateConfig({ mode: m.id })}
                   className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                     config.mode === m.id
-                      ? 'bg-teal-700 text-white shadow-xs'
-                      : 'text-slate-700 hover:text-slate-900'
+                      ? 'bg-fern-700 text-white shadow-xs'
+                      : 'text-earth-700 hover:text-earth-900'
                   }`}
                 >
                   {m.label}
@@ -281,8 +281,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
 
           {/* 2. Unknown Position */}
           <div>
-            <div className="text-xs font-semibold text-slate-500 mb-1.5">2. Unknown Location</div>
-            <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-lg">
+            <div className="text-xs font-semibold text-earth-500 mb-1.5">2. Unknown Location</div>
+            <div className="grid grid-cols-4 gap-1 p-1 bg-earth-100 rounded-lg">
               {(
                 [
                   { id: 'mixed', label: 'Mix' },
@@ -297,8 +297,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                   onClick={() => updateConfig({ unknownFilter: u.id })}
                   className={`px-2 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                     config.unknownFilter === u.id
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-paper text-earth-900 shadow-xs'
+                      : 'text-earth-600 hover:text-earth-900'
                   }`}
                 >
                   {u.label}
@@ -309,10 +309,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
 
           {/* 3. Side Pair / Trig Ratio */}
           <div>
-            <div className="text-xs font-semibold text-slate-500 mb-1.5">
+            <div className="text-xs font-semibold text-earth-500 mb-1.5">
               3. {config.mode === 'trig' ? 'Trig Ratio' : 'Side Pair'}
             </div>
-            <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-lg">
+            <div className="grid grid-cols-4 gap-1 p-1 bg-earth-100 rounded-lg">
               {(
                 [
                   { id: 'mixed', label: 'Mix' },
@@ -327,8 +327,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                   onClick={() => updateConfig({ ratioFilter: r.id })}
                   className={`px-2 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                     config.ratioFilter === r.id
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-paper text-earth-900 shadow-xs'
+                      : 'text-earth-600 hover:text-earth-900'
                   }`}
                 >
                   {r.label}
@@ -339,9 +339,9 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
 
           {/* 4. Angles + Orientation */}
           <div>
-            <div className="text-xs font-semibold text-slate-500 mb-1.5">4. Angles &amp; Rotation</div>
+            <div className="text-xs font-semibold text-earth-500 mb-1.5">4. Angles &amp; Rotation</div>
             <div className="flex items-center gap-1.5">
-              <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg flex-1">
+              <div className="grid grid-cols-2 gap-1 p-1 bg-earth-100 rounded-lg flex-1">
                 {(
                   [
                     { id: 'friendly', label: 'Friendly' },
@@ -354,8 +354,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                     onClick={() => updateConfig({ anglePool: a.id })}
                     className={`px-2 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                       config.anglePool === a.id
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-paper text-earth-900 shadow-xs'
+                        : 'text-earth-600 hover:text-earth-900'
                     }`}
                   >
                     {a.label}
@@ -366,9 +366,9 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                 type="button"
                 onClick={cycleOrientation}
                 title={`Triangle orientation: ${orientationLabel}`}
-                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:border-teal-600 whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-earth-300 bg-paper text-xs font-semibold text-earth-700 hover:border-fern-600 whitespace-nowrap"
               >
-                <RotateCw className="w-3.5 h-3.5 text-teal-700" />
+                <RotateCw className="w-3.5 h-3.5 text-fern-700" />
                 <span className="hidden sm:inline">{orientationLabel.split(' ')[0]}</span>
               </button>
             </div>
@@ -380,10 +380,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
       {subView === 'interactive' && (
         <section className="grid grid-cols-1 lg:grid-cols-[1.25fr_1fr] gap-6 items-start">
           {/* Left: Active Problem + Diagrams */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 md:p-7 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
-              <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-                <span className="font-semibold text-teal-700">
+          <div className="bg-paper border border-earth-200 rounded-2xl p-6 md:p-7 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-earth-100">
+              <div className="flex items-center gap-2 text-xs font-medium text-earth-500">
+                <span className="font-semibold text-fern-700">
                   {ratioBadgeText(problem.ratio)}
                 </span>
                 <span aria-hidden="true">·</span>
@@ -391,7 +391,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                 {attemptCount > 0 && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono-num text-slate-700">
+                    <span className="font-mono-num text-earth-700">
                       Solved {solvedCount}/{attemptCount}
                     </span>
                   </>
@@ -403,7 +403,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                   <button
                     type="button"
                     onClick={() => setShowTriangle((v) => !v)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-earth-300 bg-paper text-xs font-semibold text-earth-700 hover:bg-earth-50 whitespace-nowrap"
                   >
                     {showTriangle ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     {showTriangle ? 'Hide Diagram' : 'Show Diagram'}
@@ -412,7 +412,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                 <button
                   type="button"
                   onClick={() => regenerateInteractive()}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-fern-700 text-white text-xs font-semibold hover:bg-fern-800 transition-colors whitespace-nowrap"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   Generate New Problem
@@ -422,10 +422,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
 
             {/* Prompt & Equation */}
             <div>
-              <p className="text-sm md:text-[15px] text-slate-600 leading-relaxed mb-3">
+              <p className="text-sm md:text-[15px] text-earth-600 leading-relaxed mb-3">
                 <RichMathText text={problem.prompt} />
               </p>
-              <div className="bg-slate-50 border border-slate-200 rounded-xl px-6 py-5 flex items-center justify-center text-2xl md:text-3xl text-slate-900 overflow-x-auto">
+              <div className="bg-earth-50 border border-earth-200 rounded-xl px-6 py-5 flex items-center justify-center text-2xl md:text-3xl text-earth-900 overflow-x-auto">
                 <MathDisplay expr={problem.equationLatex} />
               </div>
             </div>
@@ -435,37 +435,37 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
               <div className="space-y-3">
                 {/* O, A, H colour key */}
                 <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
-                  <span className="inline-flex items-center gap-1.5 text-rose-600">
-                    <span className="w-3.5 h-1 rounded-full bg-rose-600 inline-block" />
+                  <span className="inline-flex items-center gap-1.5 text-clay-600">
+                    <span className="w-3.5 h-1 rounded-full bg-clay-600 inline-block" />
                     O = Opposite
                   </span>
-                  <span className="inline-flex items-center gap-1.5 text-teal-700">
-                    <span className="w-3.5 h-1 rounded-full bg-teal-600 inline-block" />
+                  <span className="inline-flex items-center gap-1.5 text-fern-700">
+                    <span className="w-3.5 h-1 rounded-full bg-fern-600 inline-block" />
                     A = Adjacent
                   </span>
-                  <span className="inline-flex items-center gap-1.5 text-indigo-600">
-                    <span className="w-3.5 h-1 rounded-full bg-indigo-600 inline-block" />
+                  <span className="inline-flex items-center gap-1.5 text-bark-600">
+                    <span className="w-3.5 h-1 rounded-full bg-bark-600 inline-block" />
                     H = Hypotenuse
                   </span>
                 </div>
 
                 {config.mode === 'similar' && problem.unknown !== 'angle' ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-                      <div className="text-xs font-semibold text-slate-500 mb-1">
+                    <div className="bg-earth-50 border border-earth-200 rounded-xl p-3.5">
+                      <div className="text-xs font-semibold text-earth-500 mb-1">
                         Reference Similar Triangle ({problem.referenceTriangle.angleDeg}°)
                       </div>
                       <GeometryDiagram spec={problem.referenceTriangle.diagram} />
                     </div>
-                    <div className="bg-slate-50 border border-teal-200 rounded-xl p-3.5">
-                      <div className="text-xs font-semibold text-teal-800 mb-1">
+                    <div className="bg-earth-50 border border-fern-200 rounded-xl p-3.5">
+                      <div className="text-xs font-semibold text-fern-800 mb-1">
                         Target Triangle (Find x)
                       </div>
                       <GeometryDiagram spec={problem.diagram} />
                     </div>
                   </div>
                 ) : (
-                  <div className="max-w-sm mx-auto bg-slate-50 border border-slate-200 rounded-xl p-4">
+                  <div className="max-w-sm mx-auto bg-earth-50 border border-earth-200 rounded-xl p-4">
                     <GeometryDiagram spec={problem.diagram} />
                   </div>
                 )}
@@ -474,34 +474,34 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                 {config.mode === 'similar' &&
                   problem.unknown === 'angle' &&
                   problem.referenceBank && (
-                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                      <div className="text-xs font-semibold text-slate-700 mb-2.5">
+                    <div className="bg-earth-50 border border-earth-200 rounded-xl p-4">
+                      <div className="text-xs font-semibold text-earth-700 mb-2.5">
                         Reference Similar Right Triangles Bank (Compare O, A, and H to identify θ)
                       </div>
                       <div className="overflow-x-auto">
                         <table className="w-full text-xs text-left border-collapse">
                           <thead>
-                            <tr className="border-b border-slate-200 text-slate-500">
+                            <tr className="border-b border-earth-200 text-earth-500">
                               <th className="py-1.5 pr-3 font-semibold">Angle θ</th>
-                              <th className="py-1.5 px-3 font-semibold text-rose-600">Opposite (O)</th>
-                              <th className="py-1.5 px-3 font-semibold text-teal-700">Adjacent (A)</th>
-                              <th className="py-1.5 px-3 font-semibold text-indigo-600">Hypotenuse (H)</th>
-                              <th className="py-1.5 pl-3 font-semibold text-slate-800">
+                              <th className="py-1.5 px-3 font-semibold text-clay-600">Opposite (O)</th>
+                              <th className="py-1.5 px-3 font-semibold text-fern-700">Adjacent (A)</th>
+                              <th className="py-1.5 px-3 font-semibold text-bark-600">Hypotenuse (H)</th>
+                              <th className="py-1.5 pl-3 font-semibold text-earth-800">
                                 {ratioBadgeText(problem.ratio)}
                               </th>
                             </tr>
                           </thead>
-                          <tbody className="font-mono-num divide-y divide-slate-200/70">
+                          <tbody className="font-mono-num divide-y divide-earth-200/70">
                             {problem.referenceBank.map((row) => {
                               const num = problem.ratio === 'cos' ? row.adj : row.opp;
                               const den = problem.ratio === 'tan' ? row.adj : row.hyp;
                               return (
-                                <tr key={row.angle} className="text-slate-800">
-                                  <td className="py-2 pr-3 font-bold text-amber-800">{row.angle}°</td>
+                                <tr key={row.angle} className="text-earth-800">
+                                  <td className="py-2 pr-3 font-bold text-ochre-800">{row.angle}°</td>
                                   <td className="py-2 px-3">{row.opp} cm</td>
                                   <td className="py-2 px-3">{row.adj} cm</td>
                                   <td className="py-2 px-3">{row.hyp} cm</td>
-                                  <td className="py-2 pl-3 font-semibold text-slate-900">
+                                  <td className="py-2 pl-3 font-semibold text-earth-900">
                                     {(num / den).toFixed(3)}
                                   </td>
                                 </tr>
@@ -518,8 +518,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
 
           {/* Right: Student Answer Check & Step-by-Step Scaffolding */}
           <div className="space-y-4">
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
-              <h2 className="font-serif-display text-lg font-bold text-slate-900">
+            <div className="bg-paper border border-earth-200 rounded-2xl p-6 space-y-4">
+              <h2 className="font-serif-display text-lg font-bold text-earth-900">
                 Check Your Solution
               </h2>
 
@@ -527,7 +527,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                 <div>
                   <label
                     htmlFor="studentAnswerInput"
-                    className="block text-xs font-semibold text-slate-600 mb-1.5"
+                    className="block text-xs font-semibold text-earth-600 mb-1.5"
                   >
                     {problem.unknown === 'angle'
                       ? 'Your value for angle θ (in degrees):'
@@ -541,11 +541,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                       value={studentInput}
                       onChange={(e) => setStudentInput(e.target.value)}
                       placeholder={problem.unknown === 'angle' ? 'e.g. 37' : 'e.g. 12.5'}
-                      className="flex-1 px-3.5 py-2.5 rounded-lg border border-slate-300 font-mono-num text-base text-slate-900 focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                      className="flex-1 px-3.5 py-2.5 rounded-lg border border-earth-300 font-mono-num text-base text-earth-900 focus:outline-none focus:border-fern-600 focus:ring-2 focus:ring-fern-600/15"
                     />
                     <button
                       type="submit"
-                      className="px-5 py-2.5 rounded-lg bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 transition-colors whitespace-nowrap"
+                      className="px-5 py-2.5 rounded-lg bg-fern-700 text-white text-sm font-semibold hover:bg-fern-800 transition-colors whitespace-nowrap"
                     >
                       Check
                     </button>
@@ -558,10 +558,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                   role="status"
                   className={`rounded-xl p-3.5 text-sm leading-relaxed border ${
                     feedback.status === 'correct'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      ? 'bg-fern-50 border-fern-200 text-fern-900'
                       : feedback.status === 'trap'
-                        ? 'bg-amber-50 border-amber-300 text-amber-950'
-                        : 'bg-rose-50 border-rose-200 text-rose-900'
+                        ? 'bg-ochre-50 border-ochre-300 text-ochre-950'
+                        : 'bg-clay-50 border-clay-200 text-clay-900'
                   }`}
                 >
                   <div className="font-semibold mb-0.5">
@@ -576,7 +576,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
               )}
 
               {/* Quick Switch to Equivalent Mode */}
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
+              <div className="pt-3 border-t border-earth-100 flex items-center justify-between gap-2 text-xs text-earth-500">
                 <span>
                   {config.mode === 'similar'
                     ? 'Ready to connect this proportion to trig notation?'
@@ -587,7 +587,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                   onClick={() =>
                     updateConfig({ mode: config.mode === 'similar' ? 'trig' : 'similar' })
                   }
-                  className="font-semibold text-teal-700 hover:text-teal-900 whitespace-nowrap"
+                  className="font-semibold text-fern-700 hover:text-fern-900 whitespace-nowrap"
                 >
                   Switch Mode →
                 </button>
@@ -595,9 +595,9 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
             </div>
 
             {/* Step-by-Step Scaffolding Card */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+            <div className="bg-paper border border-earth-200 rounded-2xl p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-serif-display text-lg font-bold text-slate-900">
+                <h2 className="font-serif-display text-lg font-bold text-earth-900">
                   Step-by-Step Scaffolding
                 </h2>
                 <div className="flex items-center gap-2">
@@ -605,7 +605,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                     <button
                       type="button"
                       onClick={() => setRevealedSteps((s) => Math.min(problem.steps.length, s + 1))}
-                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                      className="px-3 py-1.5 rounded-lg border border-earth-300 bg-paper text-xs font-semibold text-earth-700 hover:bg-earth-50 whitespace-nowrap"
                     >
                       Reveal Next Step
                     </button>
@@ -617,7 +617,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                         s === problem.steps.length ? 0 : problem.steps.length
                       )
                     }
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                    className="px-3 py-1.5 rounded-lg border border-earth-300 bg-paper text-xs font-semibold text-earth-700 hover:bg-earth-50 whitespace-nowrap"
                   >
                     {revealedSteps === problem.steps.length ? 'Hide Steps' : 'Show Solution'}
                   </button>
@@ -625,7 +625,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
               </div>
 
               {revealedSteps === 0 ? (
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-earth-500">
                   Work through the problem first, then click <strong>Reveal Next Step</strong> to
                   scaffold one stage at a time during class discussion.
                 </p>
@@ -634,16 +634,16 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                   {problem.steps.slice(0, revealedSteps).map((step, i) => (
                     <div
                       key={i}
-                      className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5"
+                      className="rounded-xl bg-earth-50 border border-earth-200 p-3.5 space-y-1.5"
                     >
-                      <div className="text-xs font-semibold text-teal-800">
+                      <div className="text-xs font-semibold text-fern-800">
                         Step {i + 1}. {step.label}
                       </div>
-                      <div className="text-base text-slate-900 overflow-x-auto py-0.5">
+                      <div className="text-base text-earth-900 overflow-x-auto py-0.5">
                         <MathDisplay expr={step.latex} />
                       </div>
                       {step.note && (
-                        <p className="text-xs text-slate-600 leading-relaxed">
+                        <p className="text-xs text-earth-600 leading-relaxed">
                           <RichMathText text={step.note} />
                         </p>
                       )}
@@ -660,10 +660,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
       {subView === 'worksheet' && (
         <section className="space-y-5">
           {/* Worksheet Toolbar */}
-          <div className="bg-white border border-slate-200 rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 no-print">
+          <div className="bg-paper border border-earth-200 rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 no-print">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-xs font-semibold text-slate-500">Questions:</span>
-              <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+              <span className="text-xs font-semibold text-earth-500">Questions:</span>
+              <div className="inline-flex items-center gap-1 p-1 bg-earth-100 rounded-lg">
                 {[6, 8, 12].map((n) => (
                   <button
                     key={n}
@@ -674,8 +674,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                     }}
                     className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
                       sheetCount === n
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-paper text-earth-900 shadow-xs'
+                        : 'text-earth-600 hover:text-earth-900'
                     }`}
                   >
                     {n}
@@ -683,12 +683,12 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                 ))}
               </div>
 
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none ml-2">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-earth-700 cursor-pointer select-none ml-2">
                 <input
                   type="checkbox"
                   checked={showSheetAnswers}
                   onChange={(e) => setShowSheetAnswers(e.target.checked)}
-                  className="w-4 h-4 accent-teal-700 rounded"
+                  className="w-4 h-4 accent-fern-700 rounded"
                 />
                 Show Answer Key
               </label>
@@ -698,7 +698,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
               <button
                 type="button"
                 onClick={() => regenerateWorksheet(config, sheetCount)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-fern-700 text-white text-xs font-semibold hover:bg-fern-800 transition-colors whitespace-nowrap"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Generate Fresh Set
@@ -706,41 +706,41 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
               <button
                 type="button"
                 onClick={handleCopyWorksheetLatex}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-earth-300 bg-paper text-xs font-semibold text-earth-700 hover:bg-earth-50 transition-colors whitespace-nowrap"
               >
                 {copiedLatex ? (
-                  <Check className="w-3.5 h-3.5 text-teal-700" />
+                  <Check className="w-3.5 h-3.5 text-fern-700" />
                 ) : (
-                  <Code2 className="w-3.5 h-3.5 text-slate-500" />
+                  <Code2 className="w-3.5 h-3.5 text-earth-500" />
                 )}
                 Copy LaTeX
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-earth-300 bg-paper text-xs font-semibold text-earth-700 hover:bg-earth-50 transition-colors whitespace-nowrap"
               >
-                <Printer className="w-3.5 h-3.5 text-slate-500" />
+                <Printer className="w-3.5 h-3.5 text-earth-500" />
                 Print Sheet
               </button>
             </div>
           </div>
 
           {/* Printable Header */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 md:p-8">
-            <div className="pb-4 mb-6 border-b border-slate-200 flex flex-wrap items-baseline justify-between gap-2">
+          <div className="bg-paper border border-earth-200 rounded-2xl p-6 md:p-8">
+            <div className="pb-4 mb-6 border-b border-earth-200 flex flex-wrap items-baseline justify-between gap-2">
               <div>
-                <h2 className="font-serif-display text-2xl font-bold text-slate-900">
+                <h2 className="font-serif-display text-2xl font-bold text-earth-900">
                   {config.mode === 'similar'
                     ? 'Similar Right Triangles Practice'
                     : 'Solving Primary Trigonometric Ratios'}
                 </h2>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-earth-500 mt-1">
                   Name: ____________________________ · Date: ________________ · Round side lengths
                   to 2 decimal places and angles to the nearest degree.
                 </p>
               </div>
-              <span className="text-xs font-mono-num text-slate-500">
+              <span className="text-xs font-mono-num text-earth-500">
                 {sheetProblems.length} Problems · MPM2D
               </span>
             </div>
@@ -749,18 +749,18 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
               {sheetProblems.map((item, idx) => (
                 <div
                   key={item.id}
-                  className="border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-3 print-avoid-break"
+                  className="border border-earth-200 rounded-xl p-4 flex flex-col justify-between gap-3 print-avoid-break"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5 min-w-0">
-                      <span className="font-mono-num text-xs font-bold text-teal-800 bg-teal-50 border border-teal-200/80 w-6 h-6 rounded-full grid place-items-center shrink-0 mt-0.5">
+                      <span className="font-mono-num text-xs font-bold text-fern-800 bg-fern-50 border border-fern-200/80 w-6 h-6 rounded-full grid place-items-center shrink-0 mt-0.5">
                         {idx + 1}
                       </span>
                       <div className="min-w-0">
-                        <div className="text-[11px] font-medium text-slate-500 mb-1">
+                        <div className="text-[11px] font-medium text-earth-500 mb-1">
                           {ratioBadgeText(item.ratio)} · {unknownBadgeText(item.unknown)}
                         </div>
-                        <div className="text-lg text-slate-900 py-1 overflow-x-auto">
+                        <div className="text-lg text-earth-900 py-1 overflow-x-auto">
                           <MathDisplay expr={item.equationLatex} />
                         </div>
                       </div>
@@ -772,14 +772,14 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                   </div>
 
                   {config.mode === 'similar' && item.unknown !== 'angle' && (
-                    <div className="text-[11px] font-mono-num text-slate-600 bg-slate-50 border border-slate-200/70 rounded-lg px-2.5 py-1.5">
+                    <div className="text-[11px] font-mono-num text-earth-600 bg-earth-50 border border-earth-200/70 rounded-lg px-2.5 py-1.5">
                       Ref {item.referenceTriangle.angleDeg}° triangle: O={item.referenceTriangle.opp} cm, A=
                       {item.referenceTriangle.adj} cm, H={item.referenceTriangle.hyp} cm
                     </div>
                   )}
 
                   {showSheetAnswers && (
-                    <div className="pt-2.5 border-t border-slate-100 text-xs font-semibold text-teal-800 font-mono-num">
+                    <div className="pt-2.5 border-t border-earth-100 text-xs font-semibold text-fern-800 font-mono-num">
                       Answer: {item.unknown === 'angle' ? `θ ≈ ${item.exactAnswer}°` : `x ≈ ${item.exactAnswer} cm`}
                     </div>
                   )}

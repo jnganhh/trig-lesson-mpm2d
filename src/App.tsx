@@ -180,20 +180,20 @@ export default function App() {
   const navLinkClass = (isActive: boolean) =>
     `text-sm font-medium pb-1 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
       isActive
-        ? 'text-teal-800 border-teal-700'
-        : 'text-slate-600 border-transparent hover:text-slate-900 hover:border-slate-300'
+        ? 'text-fern-800 border-fern-700'
+        : 'text-earth-600 border-transparent hover:text-earth-900 hover:border-earth-300'
     }`;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-earth-50 text-earth-900 flex flex-col">
       {/* Strict 3-Zone Top Navigation Bar */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 no-print">
+      <header className="sticky top-0 z-30 bg-paper/95 backdrop-blur-md border-b border-earth-200 no-print">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
           {/* Zone 1: Single-line Brand Wordmark */}
           <button
             type="button"
             onClick={() => navigateTo('library')}
-            className="font-serif-display text-xl font-bold tracking-tight text-slate-900 hover:text-teal-800 transition-colors whitespace-nowrap shrink-0"
+            className="font-serif-display text-xl font-bold tracking-tight text-earth-900 hover:text-fern-800 transition-colors whitespace-nowrap shrink-0"
           >
             RatioStrings
           </button>
@@ -245,7 +245,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setCustomOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-fern-700 text-white text-sm font-semibold hover:bg-fern-800 transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
               Create String
@@ -256,13 +256,13 @@ export default function App() {
         {/* Compact Mobile Navigation Row */}
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden border-t border-slate-100 px-4 py-2 flex items-center justify-between gap-3 overflow-x-auto"
+          className="md:hidden border-t border-earth-100 px-4 py-2 flex items-center justify-between gap-3 overflow-x-auto"
         >
           <button
             type="button"
             onClick={() => navigateTo('library')}
             className={`text-xs font-semibold whitespace-nowrap ${
-              view === 'library' || view === 'detail' ? 'text-teal-700' : 'text-slate-600'
+              view === 'library' || view === 'detail' ? 'text-fern-700' : 'text-earth-600'
             }`}
           >
             Library
@@ -271,7 +271,7 @@ export default function App() {
             type="button"
             onClick={() => navigateTo('explorer')}
             className={`text-xs font-semibold whitespace-nowrap ${
-              view === 'explorer' ? 'text-teal-700' : 'text-slate-600'
+              view === 'explorer' ? 'text-fern-700' : 'text-earth-600'
             }`}
           >
             Explorer
@@ -280,7 +280,7 @@ export default function App() {
             type="button"
             onClick={() => navigateTo('practice')}
             className={`text-xs font-semibold whitespace-nowrap ${
-              view === 'practice' ? 'text-teal-700' : 'text-slate-600'
+              view === 'practice' ? 'text-fern-700' : 'text-earth-600'
             }`}
           >
             Practice
@@ -289,7 +289,7 @@ export default function App() {
             type="button"
             onClick={() => navigateTo('saved')}
             className={`text-xs font-semibold whitespace-nowrap ${
-              view === 'saved' ? 'text-teal-700' : 'text-slate-600'
+              view === 'saved' ? 'text-fern-700' : 'text-earth-600'
             }`}
           >
             My Plan ({savedIds.length})
@@ -297,7 +297,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setGuideOpen(true)}
-            className="text-xs font-semibold text-slate-600 whitespace-nowrap"
+            className="text-xs font-semibold text-earth-600 whitespace-nowrap"
           >
             Guide
           </button>
@@ -377,10 +377,10 @@ export default function App() {
           <section className="space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <h1 className="font-serif-display text-3xl font-bold text-slate-900">
+                <h1 className="font-serif-display text-3xl font-bold text-earth-900">
                   My Saved Problem Strings
                 </h1>
-                <p className="mt-1.5 text-sm text-slate-600">
+                <p className="mt-1.5 text-sm text-earth-600">
                   Bookmark strings from the library to organise your upcoming similarity and
                   trigonometry unit.
                 </p>
@@ -388,7 +388,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => navigateTo('library')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-earth-300 bg-paper text-sm font-semibold text-earth-700 hover:bg-earth-50 transition-colors whitespace-nowrap"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Browse Full Library
@@ -396,18 +396,18 @@ export default function App() {
             </div>
 
             {savedStrings.length === 0 ? (
-              <div className="bg-white border border-dashed border-slate-300 rounded-2xl py-16 px-6 text-center">
-                <h2 className="font-serif-display text-xl font-bold text-slate-900">
+              <div className="bg-paper border border-dashed border-earth-300 rounded-2xl py-16 px-6 text-center">
+                <h2 className="font-serif-display text-xl font-bold text-earth-900">
                   Your lesson plan is empty
                 </h2>
-                <p className="mt-1.5 text-sm text-slate-600">
+                <p className="mt-1.5 text-sm text-earth-600">
                   Click the bookmark icon on any problem string to save it here for quick classroom
                   access.
                 </p>
                 <button
                   type="button"
                   onClick={() => navigateTo('library')}
-                  className="mt-5 px-5 py-2.5 rounded-lg bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 transition-colors"
+                  className="mt-5 px-5 py-2.5 rounded-lg bg-fern-700 text-white text-sm font-semibold hover:bg-fern-800 transition-colors"
                 >
                   Explore Problem Strings
                 </button>
@@ -430,8 +430,8 @@ export default function App() {
       </main>
 
       {/* Quiet Editorial Footer */}
-      <footer className="border-t border-slate-200 bg-white no-print">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+      <footer className="border-t border-earth-200 bg-paper no-print">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-wrap items-center justify-between gap-3 text-xs text-earth-500">
           <span>
             RatioStrings · Algebra → Similar Triangles → Primary Trigonometric Ratios
           </span>
@@ -473,7 +473,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg no-print"
+          className="fixed bottom-6 right-6 z-50 bg-earth-900 text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg no-print"
         >
           {toastMsg}
         </div>
