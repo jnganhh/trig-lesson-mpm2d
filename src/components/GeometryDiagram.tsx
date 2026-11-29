@@ -73,12 +73,21 @@ function isSideActive(role: 'opp' | 'adj' | 'hyp', focus: RatioFocus): boolean {
   return role === 'opp' || role === 'adj';
 }
 
+export type SideRole = 'opp' | 'adj' | 'hyp';
+
 interface GeometryDiagramProps {
   spec?: DiagramSpec | null;
   className?: string;
+  selectedSides?: SideRole[];
+  onToggleSide?: (side: SideRole) => void;
 }
 
-export const GeometryDiagram: React.FC<GeometryDiagramProps> = ({ spec, className = '' }) => {
+export const GeometryDiagram: React.FC<GeometryDiagramProps> = ({
+  spec,
+  className = '',
+  selectedSides,
+  onToggleSide,
+}) => {
   if (!spec) return null;
 
   if (spec.type === 'rightTriangle') {
@@ -164,52 +173,192 @@ export const GeometryDiagram: React.FC<GeometryDiagramProps> = ({ spec, classNam
     const adjPos = outwardLabelPos(adjPts[0], adjPts[1], adjPts[2], 22);
     const hypPos = outwardLabelPos(hypPts[0], hypPts[1], hypPts[2], 20);
 
-    const oppActive = isSideActive('opp', focus);
-    const adjActive = isSideActive('adj', focus);
-    const hypActive = isSideActive('hyp', focus);
+    const hasSelectionMode = Array.isArray(selectedSides) && selectedSides.length > 0;
+    const oppSelected = hasSelectionMode ? selectedSides.includes('opp') : false;
+    const adjSelected = hasSelectionMode ? selectedSides.includes('adj') : false;
+    const hypSelected = hasSelectionMode ? selectedSides.includes('hyp') : false;
 
-    const oppStroke = colorCoded
+    const oppActive = hasSelectionMode ? oppSelected : isSideActive('opp', focus);
+    const adjActive = hasSelectionMode ? adjSelected : isSideActive('adj', focus);
+    const hypActive = hasSelectionMode ? hypSelected : isSideActive('hyp', focus);
+
+    const oppUseColor = colorCoded || oppSelected;
+    const adjUseColor = colorCoded || adjSelected;
+    const hypUseColor = colorCoded || hypSelected;
+
+    const oppStroke = oppUseColor
       ? oppActive
         ? 'var(--side-opp)'
         : 'var(--side-dim)'
-      : 'var(--svg-ink)';
-    const adjStroke = colorCoded
+      : hasSelectionMode
+        ? 'var(--side-dim)'
+        : 'var(--svg-ink)';
+    const adjStroke = adjUseColor
       ? adjActive
         ? 'var(--side-adj)'
         : 'var(--side-dim)'
-      : 'var(--svg-ink)';
-    const hypStroke = colorCoded
+      : hasSelectionMode
+        ? 'var(--side-dim)'
+        : 'var(--svg-ink)';
+    const hypStroke = hypUseColor
       ? hypActive
         ? 'var(--side-hyp)'
         : 'var(--side-dim)'
-      : 'var(--svg-ink)';
+      : hasSelectionMode
+        ? 'var(--side-dim)'
+        : 'var(--svg-ink)';
 
-    const oppText = colorCoded
+    const oppText = oppUseColor
       ? oppActive
         ? 'var(--side-opp)'
         : 'var(--side-dim)'
       : spec.highlight === 'opp'
         ? 'var(--svg-accent)'
-        : 'var(--svg-ink)';
-    const adjText = colorCoded
+        : hasSelectionMode
+          ? 'var(--side-dim)'
+          : 'var(--svg-ink)';
+    const adjText = adjUseColor
       ? adjActive
         ? 'var(--side-adj)'
         : 'var(--side-dim)'
       : spec.highlight === 'adj'
         ? 'var(--svg-accent)'
-        : 'var(--svg-ink)';
-    const hypText = colorCoded
+        : hasSelectionMode
+          ? 'var(--side-dim)'
+          : 'var(--svg-ink)';
+    const hypText = hypUseColor
       ? hypActive
         ? 'var(--side-hyp)'
         : 'var(--side-dim)'
       : spec.highlight === 'hyp'
         ? 'var(--svg-accent)'
-        : 'var(--svg-ink)';
+        : hasSelectionMode
+          ? 'var(--side-dim)'
+          : 'var(--svg-ink)';
+
+    const interactive = Boolean(onToggleSide);
+
+    const renderEdgeGroup = (
+      role: SideRole,
+      pts: [Point, Point, Point],
+      labelPos: Point,
+      labelVal: string | undefined,
+      prefixLetter: 'O' | 'A' | 'H',
+      roleName: string,
+      strokeColor: string,
+      textColor: string,
+      isActive: boolean,
+      isSelected: boolean,
+      useColor: boolean
+    ) => {
+      const handleActivate = () => {
+        if (onToggleSide) onToggleSide(role);
+      };
+
+      const strokeW = isSelected ? 4.2 : useColor && isActive ? 3.2 : useColor || hasSelectionMode ? 1.6 : 2.3;
+      const isDashed = (useColor || hasSelectionMode) && !isActive;
+      const displayLabel = labelVal
+        ? colorCoded || isSelected
+          ? `${prefixLetter}: ${labelVal}`
+          : labelVal
+        : isSelected
+          ? `${prefixLetter}`
+          : undefined;
+
+      return (
+        <g
+          key={role}
+          onClick={interactive ? handleActivate : undefined}
+          onKeyDown={
+            interactive
+              ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleActivate();
+                  }
+                }
+              : undefined
+          }
+          role={interactive ? 'button' : undefined}
+          tabIndex={interactive ? 0 : undefined}
+          aria-pressed={interactive ? isSelected : undefined}
+          aria-label={
+            interactive
+              ? `${roleName} side${labelVal ? ` (${labelVal})` : ''} — click to ${isSelected ? 'remove from' : 'add to'} active terms`
+              : undefined
+          }
+          className={interactive ? 'cursor-pointer group focus:outline-none' : undefined}
+        >
+          {/* Soft selection halo when selected */}
+          {isSelected && (
+            <line
+              x1={pts[0].x}
+              y1={pts[0].y}
+              x2={pts[1].x}
+              y2={pts[1].y}
+              stroke={strokeColor}
+              strokeWidth="10"
+              strokeLinecap="round"
+              opacity="0.2"
+            />
+          )}
+
+          {/* Visible triangle edge */}
+          <line
+            x1={pts[0].x}
+            y1={pts[0].y}
+            x2={pts[1].x}
+            y2={pts[1].y}
+            stroke={strokeColor}
+            strokeWidth={strokeW}
+            strokeDasharray={isDashed ? '4 4' : undefined}
+            strokeLinecap="round"
+            className={interactive ? 'transition-all duration-150' : undefined}
+          />
+
+          {/* Generous invisible hit-target for effortless mouse/touch clicking */}
+          {interactive && (
+            <line
+              x1={pts[0].x}
+              y1={pts[0].y}
+              x2={pts[1].x}
+              y2={pts[1].y}
+              stroke="transparent"
+              strokeWidth="22"
+              strokeLinecap="round"
+            />
+          )}
+
+          {displayLabel && (
+            <text
+              x={labelPos.x.toFixed(1)}
+              y={(labelPos.y + 4).toFixed(1)}
+              textAnchor="middle"
+              fontSize="13.5"
+              fontWeight="700"
+              fill={textColor}
+              style={
+                interactive
+                  ? {
+                      paintOrder: 'stroke',
+                      stroke: '#F8FAFC',
+                      strokeWidth: '3.5px',
+                      strokeLinejoin: 'round',
+                    }
+                  : undefined
+              }
+            >
+              {displayLabel}
+            </text>
+          )}
+        </g>
+      );
+    };
 
     return (
       <svg
         viewBox="0 0 320 206"
-        className={`w-full h-auto block ${className}`}
+        className={`w-full h-auto block select-none ${className}`}
         role="img"
         aria-label="Right triangle geometric diagram"
       >
@@ -229,73 +378,45 @@ export const GeometryDiagram: React.FC<GeometryDiagramProps> = ({ spec, classNam
 
         {angleNode}
 
-        {/* Individual edges for crisp O / A / H colour-coding */}
-        <line
-          x1={oppPts[0].x}
-          y1={oppPts[0].y}
-          x2={oppPts[1].x}
-          y2={oppPts[1].y}
-          stroke={oppStroke}
-          strokeWidth={colorCoded && oppActive ? 3.2 : colorCoded ? 1.6 : 2.3}
-          strokeDasharray={colorCoded && !oppActive ? '4 4' : undefined}
-          strokeLinecap="round"
-        />
-        <line
-          x1={adjPts[0].x}
-          y1={adjPts[0].y}
-          x2={adjPts[1].x}
-          y2={adjPts[1].y}
-          stroke={adjStroke}
-          strokeWidth={colorCoded && adjActive ? 3.2 : colorCoded ? 1.6 : 2.3}
-          strokeDasharray={colorCoded && !adjActive ? '4 4' : undefined}
-          strokeLinecap="round"
-        />
-        <line
-          x1={hypPts[0].x}
-          y1={hypPts[0].y}
-          x2={hypPts[1].x}
-          y2={hypPts[1].y}
-          stroke={hypStroke}
-          strokeWidth={colorCoded && hypActive ? 3.2 : colorCoded ? 1.6 : 2.3}
-          strokeDasharray={colorCoded && !hypActive ? '4 4' : undefined}
-          strokeLinecap="round"
-        />
-
-        {spec.opp && (
-          <text
-            x={oppPos.x.toFixed(1)}
-            y={(oppPos.y + 4).toFixed(1)}
-            textAnchor="middle"
-            fontSize="13.5"
-            fontWeight="700"
-            fill={oppText}
-          >
-            {colorCoded ? `O: ${spec.opp}` : spec.opp}
-          </text>
+        {/* Interactive / Colour-coded Opposite, Adjacent, and Hypotenuse edges */}
+        {renderEdgeGroup(
+          'opp',
+          oppPts,
+          oppPos,
+          spec.opp,
+          'O',
+          'Opposite',
+          oppStroke,
+          oppText,
+          oppActive,
+          oppSelected,
+          oppUseColor
         )}
-        {spec.adj && (
-          <text
-            x={adjPos.x.toFixed(1)}
-            y={(adjPos.y + 4).toFixed(1)}
-            textAnchor="middle"
-            fontSize="13.5"
-            fontWeight="700"
-            fill={adjText}
-          >
-            {colorCoded ? `A: ${spec.adj}` : spec.adj}
-          </text>
+        {renderEdgeGroup(
+          'adj',
+          adjPts,
+          adjPos,
+          spec.adj,
+          'A',
+          'Adjacent',
+          adjStroke,
+          adjText,
+          adjActive,
+          adjSelected,
+          adjUseColor
         )}
-        {spec.hyp && (
-          <text
-            x={hypPos.x.toFixed(1)}
-            y={(hypPos.y + 4).toFixed(1)}
-            textAnchor="middle"
-            fontSize="13.5"
-            fontWeight="700"
-            fill={hypText}
-          >
-            {colorCoded ? `H: ${spec.hyp}` : spec.hyp}
-          </text>
+        {renderEdgeGroup(
+          'hyp',
+          hypPts,
+          hypPos,
+          spec.hyp,
+          'H',
+          'Hypotenuse',
+          hypStroke,
+          hypText,
+          hypActive,
+          hypSelected,
+          hypUseColor
         )}
       </svg>
     );

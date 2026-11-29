@@ -1,17 +1,20 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowUpDown,
   Check,
   Code2,
   Eye,
   EyeOff,
   FileText,
+  MousePointerClick,
   Printer,
   RefreshCw,
+  RotateCcw,
   RotateCw,
   Sparkles,
+  X,
 } from 'lucide-react';
 import {
-  RatioFocus,
   RightTriangleDiagram,
   TriangleOrientation,
   TrigRatioType,
@@ -19,7 +22,6 @@ import {
 } from '../types';
 import {
   AnglePool,
-  EquationSetupOption,
   exportPracticeSetToLatex,
   generatePracticeProblem,
   generatePracticeSet,
@@ -28,7 +30,7 @@ import {
   PracticeProblem,
 } from '../utils/practiceGenerator';
 import { MathDisplay, RichMathText } from './MathDisplay';
-import { GeometryDiagram } from './GeometryDiagram';
+import { GeometryDiagram, SideRole } from './GeometryDiagram';
 
 interface PracticeViewProps {
   onNotify: (msg: string) => void;
@@ -42,44 +44,94 @@ const ORIENTATION_CYCLE: { id: TriangleOrientation | 'random'; label: string }[]
   { id: 'inverted', label: 'Rotated 90°' },
 ];
 
-const SIDE_PAIR_CHOICES: {
-  id: TrigRatioType;
-  trigLabel: string;
-  sidesShort: string;
-  sidesFull: string;
-  firstLetter: 'O' | 'A';
-  secondLetter: 'H' | 'A';
-}[] = [
+const SIDE_META: Record<
+  SideRole,
   {
-    id: 'sin',
-    trigLabel: 'Sine',
-    sidesShort: 'O & H',
-    sidesFull: 'Opposite & Hypotenuse',
-    firstLetter: 'O',
-    secondLetter: 'H',
+    letter: 'O' | 'A' | 'H';
+    name: string;
+    colorText: string;
+    colorBg: string;
+    colorBorder: string;
+    swatchBg: string;
+  }
+> = {
+  opp: {
+    letter: 'O',
+    name: 'Opposite',
+    colorText: 'text-[var(--side-opp)]',
+    colorBg: 'bg-rose-50/70',
+    colorBorder: 'border-[var(--side-opp)]',
+    swatchBg: 'bg-[var(--side-opp)]',
   },
-  {
-    id: 'cos',
-    trigLabel: 'Cosine',
-    sidesShort: 'A & H',
-    sidesFull: 'Adjacent & Hypotenuse',
-    firstLetter: 'A',
-    secondLetter: 'H',
+  adj: {
+    letter: 'A',
+    name: 'Adjacent',
+    colorText: 'text-[var(--side-adj)]',
+    colorBg: 'bg-teal-50/70',
+    colorBorder: 'border-[var(--side-adj)]',
+    swatchBg: 'bg-[var(--side-adj)]',
   },
-  {
-    id: 'tan',
-    trigLabel: 'Tangent',
-    sidesShort: 'O & A',
-    sidesFull: 'Opposite & Adjacent',
-    firstLetter: 'O',
-    secondLetter: 'A',
+  hyp: {
+    letter: 'H',
+    name: 'Hypotenuse',
+    colorText: 'text-[var(--side-hyp)]',
+    colorBg: 'bg-indigo-50/70',
+    colorBorder: 'border-[var(--side-hyp)]',
+    swatchBg: 'bg-[var(--side-hyp)]',
   },
-];
+};
 
-function sideColorClass(letter: 'O' | 'A' | 'H') {
-  if (letter === 'O') return 'text-[var(--side-opp)]';
-  if (letter === 'A') return 'text-[var(--side-adj)]';
-  return 'text-[var(--side-hyp)]';
+const RATIO_META: Record<
+  TrigRatioType,
+  {
+    fnName: string;
+    fnLatex: string;
+    fullName: string;
+    expectedSides: [SideRole, SideRole];
+    pairLabel: string;
+  }
+> = {
+  sin: {
+    fnName: 'sin',
+    fnLatex: '\\sin',
+    fullName: 'Sine',
+    expectedSides: ['opp', 'hyp'],
+    pairLabel: 'O / H',
+  },
+  cos: {
+    fnName: 'cos',
+    fnLatex: '\\cos',
+    fullName: 'Cosine',
+    expectedSides: ['adj', 'hyp'],
+    pairLabel: 'A / H',
+  },
+  tan: {
+    fnName: 'tan',
+    fnLatex: '\\tan',
+    fullName: 'Tangent',
+    expectedSides: ['opp', 'adj'],
+    pairLabel: 'O / A',
+  },
+};
+
+function cleanSideTerm(raw: string | undefined): string | null {
+  if (!raw) return null;
+  return raw.replace(/\s*cm$/i, '').trim();
+}
+
+function getTargetTerm(problem: PracticeProblem, side: SideRole): string | null {
+  if (side === 'opp') return cleanSideTerm(problem.diagram.opp);
+  if (side === 'adj') return cleanSideTerm(problem.diagram.adj);
+  return cleanSideTerm(problem.diagram.hyp);
+}
+
+function getRefTerm(problem: PracticeProblem, side: SideRole): string {
+  if (problem.unknown === 'angle') {
+    return SIDE_META[side].letter;
+  }
+  if (side === 'opp') return String(problem.referenceTriangle.opp);
+  if (side === 'adj') return String(problem.referenceTriangle.adj);
+  return String(problem.referenceTriangle.hyp);
 }
 
 export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
@@ -103,22 +155,16 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
     })
   );
 
-  // Guided 2-step setup state: Step 1 (Choose Related Sides) -> Step 2 (Set Up Equation) -> Step 3 (Solve)
-  const [chosenRatio, setChosenRatio] = useState<TrigRatioType | null>(null);
-  const [sidesMatched, setSidesMatched] = useState(false);
-  const [sideFeedback, setSideFeedback] = useState<{
-    status: 'correct' | 'incorrect';
+  // Construct Equation builder state: click triangle sides -> populate active terms -> select ratio (sin/cos/tan)
+  const [activeTerms, setActiveTerms] = useState<SideRole[]>([]);
+  const [selectedRatio, setSelectedRatio] = useState<TrigRatioType | null>(null);
+  const [equationConstructed, setEquationConstructed] = useState(false);
+  const [constructFeedback, setConstructFeedback] = useState<{
+    status: 'correct' | 'hint' | 'error';
     message: string;
   } | null>(null);
 
-  const [selectedEqId, setSelectedEqId] = useState<string | null>(null);
-  const [equationBuilt, setEquationBuilt] = useState(false);
-  const [eqFeedback, setEqFeedback] = useState<{
-    status: 'correct' | 'incorrect';
-    message: string;
-  } | null>(null);
-
-  // Interactive numerical check state (Step 3)
+  // Numerical solution check state
   const [studentInput, setStudentInput] = useState('');
   const [feedback, setFeedback] = useState<{
     status: 'correct' | 'trap' | 'incorrect';
@@ -146,12 +192,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
   const [copiedLatex, setCopiedLatex] = useState(false);
 
   const resetInteractiveProgress = () => {
-    setChosenRatio(null);
-    setSidesMatched(false);
-    setSideFeedback(null);
-    setSelectedEqId(null);
-    setEquationBuilt(false);
-    setEqFeedback(null);
+    setActiveTerms([]);
+    setSelectedRatio(null);
+    setEquationConstructed(false);
+    setConstructFeedback(null);
     setStudentInput('');
     setFeedback(null);
     setRevealedSteps(0);
@@ -182,59 +226,162 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
     updateConfig({ orientation: next });
   };
 
-  const handleChooseSides = (picked: TrigRatioType) => {
-    setChosenRatio(picked);
-    if (picked === problem.ratio) {
-      setSidesMatched(true);
-      const choiceMeta = SIDE_PAIR_CHOICES.find((c) => c.id === picked)!;
-      setSideFeedback({
-        status: 'correct',
+  // Toggle a triangle side into/out of the active terms list (ordered: [Numerator, Denominator])
+  const handleToggleSideTerm = (side: SideRole) => {
+    setEquationConstructed(false);
+    setActiveTerms((prev) => {
+      if (prev.includes(side)) {
+        const next = prev.filter((s) => s !== side);
+        setConstructFeedback(null);
+        return next;
+      }
+      const next: SideRole[] = prev.length >= 2 ? [prev[0], side] : [...prev, side];
+      const termVal = getTargetTerm(problem, side);
+      if (termVal === null) {
+        setConstructFeedback({
+          status: 'hint',
+          message: `You clicked ${SIDE_META[side].name} (${SIDE_META[side].letter}), which has no given measurement or unknown on the Target Triangle. Click the two labeled sides on the triangle instead.`,
+        });
+      } else {
+        setConstructFeedback(null);
+      }
+      return next;
+    });
+  };
+
+  const handleSwapTerms = () => {
+    if (activeTerms.length !== 2) return;
+    setEquationConstructed(false);
+    setConstructFeedback(null);
+    setActiveTerms([activeTerms[1], activeTerms[0]]);
+  };
+
+  const handleClearBuilder = () => {
+    setActiveTerms([]);
+    setSelectedRatio(null);
+    setEquationConstructed(false);
+    setConstructFeedback(null);
+  };
+
+  const handleSelectRatio = (ratio: TrigRatioType) => {
+    setSelectedRatio(ratio);
+    setEquationConstructed(false);
+    setConstructFeedback(null);
+  };
+
+  // Live KaTeX preview of the equation the student is currently constructing
+  const liveConstructedLatex = useMemo(() => {
+    const topSide = activeTerms[0];
+    const botSide = activeTerms[1];
+    const topStr = topSide
+      ? (getTargetTerm(problem, topSide) ?? `\\text{${SIDE_META[topSide].letter}}`)
+      : '\\square';
+    const botStr = botSide
+      ? (getTargetTerm(problem, botSide) ?? `\\text{${SIDE_META[botSide].letter}}`)
+      : '\\square';
+
+    if (problem.unknown === 'angle') {
+      if (config.mode === 'trig') {
+        const fn = selectedRatio ? `${RATIO_META[selectedRatio].fnLatex}(\\theta)` : '\\text{ratio}(\\theta)';
+        return `${fn} = \\dfrac{${topStr}}{${botStr}}`;
+      }
+      const leftRatio = selectedRatio
+        ? `\\dfrac{\\text{${SIDE_META[RATIO_META[selectedRatio].expectedSides[0]].letter}}}{\\text{${SIDE_META[RATIO_META[selectedRatio].expectedSides[1]].letter}}}`
+        : '\\dfrac{\\square}{\\square}';
+      return `${leftRatio} = \\dfrac{${topStr}}{${botStr}}`;
+    }
+
+    if (config.mode === 'trig') {
+      const rhs = selectedRatio
+        ? `${RATIO_META[selectedRatio].fnLatex}(${problem.angleDeg}^\\circ)`
+        : `\\text{ratio}(${problem.angleDeg}^\\circ)`;
+      return `\\dfrac{${topStr}}{${botStr}} = ${rhs}`;
+    }
+
+    // Similar Triangles mode: right-hand side comes from the Reference Triangle for the selected ratio
+    if (selectedRatio) {
+      const [refTopSide, refBotSide] = RATIO_META[selectedRatio].expectedSides;
+      const refTop = getRefTerm(problem, refTopSide);
+      const refBot = getRefTerm(problem, refBotSide);
+      return `\\dfrac{${topStr}}{${botStr}} = \\dfrac{${refTop}}{${refBot}}`;
+    }
+    return `\\dfrac{${topStr}}{${botStr}} = \\dfrac{\\square}{\\square}`;
+  }, [activeTerms, config.mode, problem, selectedRatio]);
+
+  // Validate the student's constructed equation with tailored diagnostic feedback
+  const handleCheckEquation = () => {
+    if (activeTerms.length < 2) {
+      setConstructFeedback({
+        status: 'hint',
         message:
-          config.mode === 'trig'
-            ? `Exactly right! The two active sides are ${choiceMeta.sidesFull} (${choiceMeta.sidesShort}), which uses ${choiceMeta.trigLabel}. Now set up the equation below.`
-            : `Exactly right! Both triangles link ${choiceMeta.sidesFull} (${choiceMeta.sidesShort}). Now set up the matching proportion below.`,
+          'Select two sides on the triangle first (1st click = Numerator, 2nd click = Denominator) to populate your active terms.',
       });
-    } else {
-      setSidesMatched(false);
-      const pickedMeta = SIDE_PAIR_CHOICES.find((c) => c.id === picked)!;
-      const missingWord =
-        picked === 'sin'
-          ? problem.ratio === 'cos'
-            ? 'Opposite (O)'
-            : 'Hypotenuse (H)'
-          : picked === 'cos'
-            ? problem.ratio === 'sin'
-              ? 'Adjacent (A)'
-              : 'Hypotenuse (H)'
-            : problem.ratio === 'sin'
-              ? 'Adjacent (A)'
-              : 'Opposite (O)';
-
-      setSideFeedback({
-        status: 'incorrect',
-        message: `Look closely at the highlighted ${pickedMeta.sidesShort} sides on the target triangle: the ${missingWord} side has no label or unknown. Try another pair of sides!`,
-      });
+      return;
     }
+
+    if (!selectedRatio) {
+      setConstructFeedback({
+        status: 'hint',
+        message: 'Now select a ratio (sin, cos, or tan) below to complete your equation.',
+      });
+      return;
+    }
+
+    const [topSide, botSide] = activeTerms;
+    const expectedRatio = problem.ratio;
+    const [expTop, expBot] = RATIO_META[expectedRatio].expectedSides;
+
+    // 1. Check whether both selected sides are actually labeled on the Target Triangle
+    const topVal = getTargetTerm(problem, topSide);
+    const botVal = getTargetTerm(problem, botSide);
+    if (topVal === null || botVal === null) {
+      const unlabeled = topVal === null ? topSide : botSide;
+      setConstructFeedback({
+        status: 'error',
+        message: `Your active terms include ${SIDE_META[unlabeled].name} (${SIDE_META[unlabeled].letter}), which is unlabeled on the Target Triangle. Remove it and click the two sides that show values or $x$.`,
+      });
+      return;
+    }
+
+    // 2. Check whether the chosen ratio matches the problem's two labeled sides
+    if (selectedRatio !== expectedRatio) {
+      const chosenMeta = RATIO_META[selectedRatio];
+      const expectedMeta = RATIO_META[expectedRatio];
+      setConstructFeedback({
+        status: 'error',
+        message: `You chose ${chosenMeta.fullName} (${chosenMeta.pairLabel}), but the Target Triangle relates ${SIDE_META[expTop].name} (${SIDE_META[expTop].letter}) and ${SIDE_META[expBot].name} (${SIDE_META[expBot].letter}). Try selecting ${expectedMeta.fnName} (${expectedMeta.pairLabel}) instead!`,
+      });
+      return;
+    }
+
+    // 3. Check whether Numerator / Denominator order matches the ratio definition (e.g., O/H vs H/O)
+    if (topSide === expBot && botSide === expTop) {
+      const expectedMeta = RATIO_META[expectedRatio];
+      setConstructFeedback({
+        status: 'error',
+        message: `Almost! You picked the right sides and ${expectedMeta.fullName}, but your fraction is upside down. ${expectedMeta.fullName} is ${SIDE_META[expTop].name} (${SIDE_META[expTop].letter}) over ${SIDE_META[expBot].name} (${SIDE_META[expBot].letter}) — click "Swap Top / Bottom" to flip your terms.`,
+      });
+      return;
+    }
+
+    // Valid constructed equation!
+    setEquationConstructed(true);
+    const expectedMeta = RATIO_META[expectedRatio];
+    setConstructFeedback({
+      status: 'correct',
+      message:
+        config.mode === 'trig'
+          ? `Equation complete! ${expectedMeta.fullName} links ${SIDE_META[expTop].name} (${topVal}) over ${SIDE_META[expBot].name} (${botVal}). Now solve for ${problem.unknown === 'angle' ? 'θ' : 'x'} on the right!`
+          : `Proportion complete! Both ratios compare ${SIDE_META[expTop].name} (${SIDE_META[expTop].letter}) over ${SIDE_META[expBot].name} (${SIDE_META[expBot].letter}). Now solve for ${problem.unknown === 'angle' ? 'θ' : 'x'} on the right!`,
+    });
   };
 
-  const handleChooseEquation = (opt: EquationSetupOption) => {
-    setSelectedEqId(opt.id);
-    if (opt.isCorrect) {
-      setEquationBuilt(true);
-      setEqFeedback({ status: 'correct', message: opt.feedback });
-    } else {
-      setEquationBuilt(false);
-      setEqFeedback({ status: 'incorrect', message: opt.feedback });
-    }
-  };
-
-  const handleSkipSetup = () => {
-    setChosenRatio(problem.ratio);
-    setSidesMatched(true);
-    setEquationBuilt(true);
-    setSelectedEqId('correct');
-    setSideFeedback(null);
-    setEqFeedback(null);
+  const handleAutoConstruct = () => {
+    const [expTop, expBot] = RATIO_META[problem.ratio].expectedSides;
+    setActiveTerms([expTop, expBot]);
+    setSelectedRatio(problem.ratio);
+    setEquationConstructed(true);
+    setConstructFeedback(null);
   };
 
   const handleCheckAnswer = (e: React.FormEvent) => {
@@ -255,9 +402,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
 
     if (Math.abs(numeric - problem.exactAnswer) <= tolerance) {
       setSolvedCount((c) => c + 1);
-      setChosenRatio(problem.ratio);
-      setSidesMatched(true);
-      setEquationBuilt(true);
+      const [expTop, expBot] = RATIO_META[problem.ratio].expectedSides;
+      setActiveTerms([expTop, expBot]);
+      setSelectedRatio(problem.ratio);
+      setEquationConstructed(true);
       setFeedback({
         status: 'correct',
         message:
@@ -286,7 +434,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
     setFeedback({
       status: 'incorrect',
       message:
-        'Not quite yet. Double-check your equation setup or reveal Step 1 below, then test your answer again.',
+        'Not quite yet. Double-check your constructed equation or reveal Step 1 below, then test your answer again.',
     });
   };
 
@@ -323,22 +471,19 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
     return 'Unknown Angle (θ)';
   };
 
-  // Live diagram specs: show pair of triangles cleanly BEFORE ratio is revealed; highlight chosen sides live
-  const activeFocusRatio: RatioFocus = chosenRatio ?? 'all';
-  const revealColorCoding = showRoleHints || chosenRatio !== null || sidesMatched;
+  // Both triangles stay synced with activeTerms clicks + optional O/A/H hints
+  const revealColorCoding = showRoleHints || equationConstructed;
 
   const targetDiagramSpec: RightTriangleDiagram = useMemo(
     () => ({
       ...problem.diagram,
       colorCodeSides: revealColorCoding,
-      focusRatio: activeFocusRatio,
+      focusRatio: 'all',
     }),
-    [problem.diagram, revealColorCoding, activeFocusRatio]
+    [problem.diagram, revealColorCoding]
   );
 
   const referenceDiagramSpec: RightTriangleDiagram = useMemo(() => {
-    // When solving for an unknown angle, show a conceptual template Reference Triangle (O, A, H)
-    // so the student still sees a clear pair of triangles first without spoiling the angle!
     if (problem.unknown === 'angle') {
       return {
         type: 'rightTriangle',
@@ -349,15 +494,15 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
         visualRatio: problem.diagram.visualRatio,
         orientation: 'standard',
         colorCodeSides: revealColorCoding,
-        focusRatio: activeFocusRatio,
+        focusRatio: 'all',
       };
     }
     return {
       ...problem.referenceTriangle.diagram,
       colorCodeSides: revealColorCoding,
-      focusRatio: activeFocusRatio,
+      focusRatio: 'all',
     };
-  }, [problem, revealColorCoding, activeFocusRatio]);
+  }, [problem, revealColorCoding]);
 
   return (
     <div className="space-y-6 print-only-full">
@@ -370,18 +515,19 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
             </p>
             <h1 className="font-serif-display text-2xl md:text-3xl font-bold text-slate-900 [text-wrap:balance]">
               {config.mode === 'similar'
-                ? 'Inspect Similar Triangles, Choose Related Sides & Solve'
-                : 'Inspect Triangles, Set Up Primary Trig Equations & Solve'}
+                ? 'Inspect Triangles, Construct the Proportion & Solve'
+                : 'Inspect Triangles, Construct the Trig Equation & Solve'}
             </h1>
             <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-              {config.mode === 'similar'
-                ? 'Examine the pair of similar right triangles first, pick which two sides are related (O, A, or H) to build the proportion, and solve without needing trig buttons.'
-                : 'Examine the pair of similar triangles first, identify which sides connect the given length and unknown to set up your sin, cos, or tan equation, and verify your solution.'}
+              Click the sides directly on either triangle to populate your active terms (Opposite,
+              Adjacent, Hypotenuse), select <strong className="font-semibold text-slate-800">sin</strong>,{' '}
+              <strong className="font-semibold text-slate-800">cos</strong>, or{' '}
+              <strong className="font-semibold text-slate-800">tan</strong> to complete the
+              equation, and check your solution.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {/* Sub-view Switch: Interactive vs Practice Sheet */}
             <div
               className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg"
               role="tablist"
@@ -546,20 +692,18 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
 
       {/* INTERACTIVE STUDIO */}
       {subView === 'interactive' && (
-        <section className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-6 items-start">
-          {/* Left: Pair of Triangles FIRST -> Step 1 (Choose Related Sides) -> Step 2 (Set Up Equation) */}
+        <section className="grid grid-cols-1 lg:grid-cols-[1.38fr_1fr] gap-6 items-start">
+          {/* Left: Clickable Pair of Triangles FIRST -> Construct Equation UI */}
           <div className="bg-white border border-slate-200 rounded-2xl p-6 md:p-7 space-y-6">
             {/* Top Status & Actions */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
               <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
                 <span className="font-semibold text-teal-700">
-                  {!sidesMatched
-                    ? 'Step 1 of 3 · Choose Related Sides'
-                    : !equationBuilt
-                      ? 'Step 2 of 3 · Set Up Equation'
-                      : 'Step 3 of 3 · Solve Equation'}
+                  {equationConstructed
+                    ? 'Equation Verified · Solve Below'
+                    : 'Step 1 · Click Triangle Sides & Select Ratio'}
                 </span>
-                {sidesMatched && (
+                {equationConstructed && (
                   <>
                     <span aria-hidden="true">·</span>
                     <span className="font-semibold text-slate-700">
@@ -602,33 +746,22 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
               </div>
             </div>
 
-            {/* 1. PAIR OF TRIANGLES FIRST */}
+            {/* 1. CLICKABLE PAIR OF TRIANGLES FIRST */}
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-medium text-slate-700">
-                  {problem.unknown === 'angle'
-                    ? 'Inspect the pair of similar right triangles below to find the unknown angle θ:'
-                    : `Inspect the pair of similar ${problem.angleDeg}° right triangles below to find the missing side x:`}
+                <p className="text-sm font-medium text-slate-700 inline-flex items-center gap-1.5">
+                  <MousePointerClick className="w-4 h-4 text-teal-700 shrink-0" />
+                  <span>
+                    Click any side on either triangle below to add{' '}
+                    <strong className="font-semibold text-slate-900">Opposite</strong>,{' '}
+                    <strong className="font-semibold text-slate-900">Adjacent</strong>, or{' '}
+                    <strong className="font-semibold text-slate-900">Hypotenuse</strong> to your
+                    equation:
+                  </span>
                 </p>
-                {revealColorCoding && (
-                  <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-                    <span className="inline-flex items-center gap-1 text-[var(--side-opp)]">
-                      <span className="w-3 h-1 rounded-full bg-[var(--side-opp)] inline-block" />
-                      O
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[var(--side-adj)]">
-                      <span className="w-3 h-1 rounded-full bg-[var(--side-adj)] inline-block" />
-                      A
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[var(--side-hyp)]">
-                      <span className="w-3 h-1 rounded-full bg-[var(--side-hyp)] inline-block" />
-                      H
-                    </span>
-                  </div>
-                )}
               </div>
 
-              {/* Visually Separated Pair of Similar Triangles */}
+              {/* Visually Separated Interactive Pair of Similar Triangles */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500 mb-1.5">
@@ -639,7 +772,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                     </span>
                     <span className="font-mono-num">k = 1.0×</span>
                   </div>
-                  <GeometryDiagram spec={referenceDiagramSpec} />
+                  <GeometryDiagram
+                    spec={referenceDiagramSpec}
+                    selectedSides={activeTerms}
+                    onToggleSide={handleToggleSideTerm}
+                  />
                 </div>
 
                 <div className="bg-slate-50 border border-teal-200 rounded-xl p-4">
@@ -649,7 +786,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                     </span>
                     <span className="font-mono-num text-slate-500">∼</span>
                   </div>
-                  <GeometryDiagram spec={targetDiagramSpec} />
+                  <GeometryDiagram
+                    spec={targetDiagramSpec}
+                    selectedSides={activeTerms}
+                    onToggleSide={handleToggleSideTerm}
+                  />
                 </div>
               </div>
 
@@ -675,7 +816,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                             <th className="py-1.5 px-3 font-semibold text-[var(--side-hyp)]">
                               Hypotenuse (H)
                             </th>
-                            {sidesMatched && (
+                            {equationConstructed && (
                               <th className="py-1.5 pl-3 font-semibold text-slate-800">
                                 {ratioBadgeText(problem.ratio)}
                               </th>
@@ -692,7 +833,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                                 <td className="py-2 px-3">{row.opp} cm</td>
                                 <td className="py-2 px-3">{row.adj} cm</td>
                                 <td className="py-2 px-3">{row.hyp} cm</td>
-                                {sidesMatched && (
+                                {equationConstructed && (
                                   <td className="py-2 pl-3 font-semibold text-slate-900">
                                     {(num / den).toFixed(3)}
                                   </td>
@@ -707,147 +848,268 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                 )}
             </div>
 
-            {/* 2. STEP 1: CHOOSE RELATED SIDES */}
-            <div className="pt-5 border-t border-slate-100 space-y-3.5">
+            {/* 2. CONSTRUCT EQUATION UI */}
+            <div className="pt-5 border-t border-slate-100 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-slate-900">
-                  Step 1. Which two sides are related in this pair of triangles?
-                </h2>
-                {!equationBuilt && (
+                <div>
+                  <h2 className="font-serif-display text-lg font-bold text-slate-900">
+                    Construct Equation
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    1. Click triangle sides to populate active terms · 2. Select sin, cos, or tan ·
+                    3. Check your equation
+                  </p>
+                </div>
+                {!equationConstructed && (
                   <button
                     type="button"
-                    onClick={handleSkipSetup}
+                    onClick={handleAutoConstruct}
                     className="text-xs font-semibold text-slate-500 hover:text-teal-700 transition-colors whitespace-nowrap"
                   >
-                    Skip setup &amp; show equation →
+                    Skip &amp; show equation →
                   </button>
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {SIDE_PAIR_CHOICES.map((choice) => {
-                  const isSelected = chosenRatio === choice.id;
-                  const isCorrectLocked = sidesMatched && choice.id === problem.ratio;
-                  const isWrongSelected = isSelected && !sidesMatched && choice.id !== problem.ratio;
-                  return (
-                    <button
-                      key={choice.id}
-                      type="button"
-                      onClick={() => handleChooseSides(choice.id)}
-                      className={`text-left px-4 py-3 rounded-xl border transition-all ${
-                        isCorrectLocked
-                          ? 'bg-emerald-50 border-emerald-500 ring-1 ring-emerald-300'
-                          : isWrongSelected
-                            ? 'bg-rose-50 border-rose-400'
-                            : 'bg-slate-50 border-slate-200 hover:border-teal-600 hover:bg-white'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-slate-900">
-                          <span className={sideColorClass(choice.firstLetter)}>
-                            {choice.firstLetter}
-                          </span>{' '}
-                          &amp;{' '}
-                          <span className={sideColorClass(choice.secondLetter)}>
-                            {choice.secondLetter}
+              {/* Quick-Select Triangle Side Buttons (synced 1-to-1 with SVG side clicks) */}
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-slate-600">
+                  Triangle Sides (click on diagram or buttons below):
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {(['opp', 'adj', 'hyp'] as SideRole[]).map((side) => {
+                    const meta = SIDE_META[side];
+                    const termIndex = activeTerms.indexOf(side);
+                    const isSelected = termIndex !== -1;
+                    const targetVal = getTargetTerm(problem, side);
+                    const refVal = getRefTerm(problem, side);
+                    return (
+                      <button
+                        key={side}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => handleToggleSideTerm(side)}
+                        className={`text-left px-3.5 py-2.5 rounded-xl border transition-all ${
+                          isSelected
+                            ? `${meta.colorBg} ${meta.colorBorder} ring-1 ring-slate-300/60`
+                            : 'bg-slate-50 border-slate-200 hover:border-slate-400 hover:bg-white'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`text-sm font-bold inline-flex items-center gap-1.5 ${meta.colorText}`}>
+                            <span
+                              className={`w-2.5 h-2.5 rounded-xs ${meta.swatchBg} inline-block`}
+                              aria-hidden="true"
+                            />
+                            {meta.name} ({meta.letter})
                           </span>
-                        </span>
-                        {config.mode === 'trig' && (
-                          <span className="text-xs font-semibold text-slate-600">
-                            {choice.trigLabel}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-slate-600 mt-0.5">{choice.sidesFull}</div>
-                    </button>
-                  );
-                })}
+                          {isSelected && (
+                            <span className="font-mono-num text-[11px] font-bold text-slate-700">
+                              {termIndex === 0 ? 'Top' : 'Bottom'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="font-mono-num text-xs text-slate-600 mt-1">
+                          Target: <strong className="text-slate-900">{targetVal ?? '—'}</strong>
+                          {problem.unknown !== 'angle' && (
+                            <span className="text-slate-400"> · Ref: {refVal}</span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              {sideFeedback && (
+              {/* Active Terms List (Numerator / Denominator) + Swap & Clear */}
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-700">
+                    Active Terms ({activeTerms.length} / 2 selected)
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={activeTerms.length < 2}
+                      onClick={handleSwapTerms}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:border-teal-600 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+                    >
+                      <ArrowUpDown className="w-3 h-3 text-teal-700" />
+                      Swap Top / Bottom
+                    </button>
+                    <button
+                      type="button"
+                      disabled={activeTerms.length === 0 && !selectedRatio}
+                      onClick={handleClearBuilder}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-300 bg-white text-xs font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      Clear
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {[0, 1].map((slotIdx) => {
+                    const side = activeTerms[slotIdx];
+                    const slotLabel = slotIdx === 0 ? 'Term 1 · Numerator (Top)' : 'Term 2 · Denominator (Bottom)';
+                    if (!side) {
+                      return (
+                        <div
+                          key={slotIdx}
+                          className="rounded-lg border border-dashed border-slate-300 bg-white/70 px-3.5 py-2.5 text-xs text-slate-400"
+                        >
+                          <div className="font-semibold text-slate-500">{slotLabel}</div>
+                          <div className="mt-0.5">Click a triangle side above to fill</div>
+                        </div>
+                      );
+                    }
+                    const meta = SIDE_META[side];
+                    const termVal = getTargetTerm(problem, side);
+                    return (
+                      <div
+                        key={slotIdx}
+                        className={`rounded-lg border bg-white px-3.5 py-2.5 flex items-center justify-between gap-2 ${meta.colorBorder}`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-semibold text-slate-500">{slotLabel}</div>
+                          <div className="text-sm font-bold text-slate-900 flex items-center gap-1.5 mt-0.5">
+                            <span className={meta.colorText}>
+                              {meta.name} ({meta.letter})
+                            </span>
+                            <span className="text-slate-400">=</span>
+                            <span className="font-mono-num">{termVal ?? 'unlabeled'}</span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSideTerm(side)}
+                          aria-label={`Remove ${meta.name} from active terms`}
+                          className="w-7 h-7 rounded-md grid place-items-center text-slate-400 hover:text-slate-800 hover:bg-slate-100 shrink-0"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Select Ratio (sin, cos, tan) */}
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-slate-600">
+                  Select Ratio to Complete the Equation:
+                </div>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {(['sin', 'cos', 'tan'] as TrigRatioType[]).map((r) => {
+                    const rm = RATIO_META[r];
+                    const isPicked = selectedRatio === r;
+                    const [s1, s2] = rm.expectedSides;
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        aria-pressed={isPicked}
+                        onClick={() => handleSelectRatio(r)}
+                        className={`px-3.5 py-2.5 rounded-xl border text-left transition-all ${
+                          isPicked
+                            ? 'bg-teal-700 text-white border-teal-700 shadow-xs'
+                            : 'bg-white text-slate-800 border-slate-300 hover:border-teal-600'
+                        }`}
+                      >
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="font-serif-display text-base font-bold">
+                            {rm.fnName}
+                          </span>
+                          <span
+                            className={`font-mono-num text-xs font-semibold ${
+                              isPicked ? 'text-teal-100' : 'text-slate-500'
+                            }`}
+                          >
+                            {SIDE_META[s1].letter} / {SIDE_META[s2].letter}
+                          </span>
+                        </div>
+                        <div
+                          className={`text-[11px] mt-0.5 ${
+                            isPicked ? 'text-teal-100' : 'text-slate-500'
+                          }`}
+                        >
+                          {rm.fullName}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Live Constructed Equation Showcase + Check Equation CTA */}
+              <div
+                className={`rounded-xl border p-4 md:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 transition-colors ${
+                  equationConstructed
+                    ? 'bg-emerald-50/70 border-emerald-400'
+                    : 'bg-slate-50 border-slate-200'
+                }`}
+              >
+                <div className="flex-1 flex flex-col items-center sm:items-start min-w-0">
+                  <span className="text-[11px] font-semibold text-slate-500 mb-1">
+                    {equationConstructed ? 'Verified Equation' : 'Your Constructed Equation Preview'}
+                  </span>
+                  <div className="text-2xl md:text-[1.7rem] text-slate-900 overflow-x-auto max-w-full py-0.5">
+                    <MathDisplay expr={liveConstructedLatex} />
+                  </div>
+                </div>
+
+                {equationConstructed ? (
+                  <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0">
+                    <Check className="w-4 h-4" />
+                    Equation Ready
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleCheckEquation}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Check className="w-4 h-4" />
+                    Check Equation
+                  </button>
+                )}
+              </div>
+
+              {constructFeedback && (
                 <div
                   role="status"
                   className={`rounded-xl px-4 py-3 text-xs md:text-sm leading-relaxed border ${
-                    sideFeedback.status === 'correct'
+                    constructFeedback.status === 'correct'
                       ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                      : 'bg-amber-50 border-amber-200 text-amber-950'
+                      : constructFeedback.status === 'hint'
+                        ? 'bg-slate-100 border-slate-200 text-slate-800'
+                        : 'bg-amber-50 border-amber-300 text-amber-950'
                   }`}
                 >
-                  <RichMathText text={sideFeedback.message} />
+                  <RichMathText text={constructFeedback.message} />
                 </div>
               )}
             </div>
-
-            {/* 3. STEP 2: SET UP THE EQUATION (unlocks once related sides are chosen) */}
-            {sidesMatched && (
-              <div className="pt-5 border-t border-slate-100 space-y-3.5">
-                <h2 className="text-sm font-bold text-slate-900">
-                  Step 2. Set up the matching equation using your chosen sides:
-                </h2>
-
-                {!equationBuilt ? (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      {problem.equationOptions.map((opt) => {
-                        const isPickedWrong = selectedEqId === opt.id && !opt.isCorrect;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => handleChooseEquation(opt)}
-                            className={`px-4 py-4 rounded-xl border flex items-center justify-center text-lg transition-all overflow-x-auto ${
-                              isPickedWrong
-                                ? 'bg-rose-50 border-rose-400 text-slate-900'
-                                : 'bg-slate-50 border-slate-200 hover:border-teal-600 hover:bg-white text-slate-900'
-                            }`}
-                          >
-                            <MathDisplay expr={opt.latex} />
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {eqFeedback && (
-                      <div
-                        role="status"
-                        className="rounded-xl px-4 py-3 text-xs md:text-sm leading-relaxed border bg-amber-50 border-amber-200 text-amber-950"
-                      >
-                        <RichMathText text={eqFeedback.message} />
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    <div className="bg-teal-50/60 border border-teal-300 rounded-xl px-6 py-5 flex items-center justify-center text-2xl md:text-3xl text-slate-900 overflow-x-auto">
-                      <MathDisplay expr={problem.equationLatex} />
-                    </div>
-                    {eqFeedback && (
-                      <p className="text-xs font-medium text-emerald-800">
-                        <RichMathText text={eqFeedback.message} />
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
-          {/* Right: Step 3 — Student Answer Check & Step-by-Step Scaffolding */}
+          {/* Right: Solve & Check + Step-by-Step Scaffolding */}
           <div className="space-y-4">
             <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-serif-display text-lg font-bold text-slate-900">
-                  Step 3. Solve &amp; Check
+                  Solve &amp; Check
                 </h2>
                 <span className="text-xs font-medium text-slate-500">
                   {unknownBadgeText(problem.unknown)}
                 </span>
               </div>
 
-              {!equationBuilt && (
+              {!equationConstructed && (
                 <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5 leading-relaxed">
-                  Complete Steps 1 and 2 on the left to build your equation first — or enter your
-                  answer directly below if you already solved it from the triangles.
+                  Click the triangle sides and choose <strong>sin</strong>, <strong>cos</strong>, or{' '}
+                  <strong>tan</strong> on the left to construct your equation first — or enter your
+                  numerical solution directly below.
                 </p>
               )}
 
@@ -954,9 +1216,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
 
               {revealedSteps === 0 ? (
                 <p className="text-sm text-slate-500">
-                  Choose the related sides and build your equation first, then click{' '}
-                  <strong>Reveal Next Step</strong> to scaffold one stage at a time during class
-                  discussion.
+                  Construct your equation on the left first, then click{' '}
+                  <strong>Reveal Next Step</strong> to scaffold the algebra one line at a time.
                 </p>
               ) : (
                 <div className="space-y-3">
