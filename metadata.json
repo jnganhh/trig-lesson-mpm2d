@@ -1,0 +1,6 @@
+{
+  "name": "RatioStrings",
+  "description": "Interactive classroom problem strings bridging proportional algebra, similar triangles, and primary trigonometric ratios for Ontario mathematics teachers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,88 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+:root {
+  --svg-ink: #0f172a;
+  --svg-muted: #64748b;
+  --svg-accent: #0f766e;
+  --svg-accent-fill: rgba(15, 118, 110, 0.1);
+  --svg-warm: #d97706;
+  --svg-warm-fill: rgba(217, 119, 6, 0.14);
+  --svg-grid: #cbd5e1;
+}
+
+.present-dark {
+  --svg-ink: #f1f5f9;
+  --svg-muted: #94a3b8;
+  --svg-accent: #2dd4bf;
+  --svg-accent-fill: rgba(45, 212, 191, 0.14);
+  --svg-warm: #fbbf24;
+  --svg-warm-fill: rgba(251, 191, 36, 0.18);
+  --svg-grid: #334155;
+}
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  h1, h2, h3, .font-serif-display {
+    font-family: 'Source Serif 4', Georgia, serif;
+    letter-spacing: -0.015em;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* KaTeX classroom readability refinements */
+.katex-display {
+  margin: 0 !important;
+  text-align: left !important;
+}
+
+.katex {
+  font-size: 1.1em;
+}
+
+.present-math-current .katex {
+  font-size: clamp(1.75rem, 2.8vw, 2.45rem);
+}
+
+.present-math-prev .katex {
+  font-size: clamp(1.3rem, 2vw, 1.75rem);
+}
+
+/* Range slider crisp track styling */
+input[type='range'].ratio-slider {
+  accent-color: #0f766e;
+}
+
+/* Print Clipboard Card Stylesheet */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-full {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .print-stack {
+    display: block !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
