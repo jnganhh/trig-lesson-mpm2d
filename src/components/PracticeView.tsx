@@ -10,9 +10,16 @@ import {
   RotateCw,
   Sparkles,
 } from 'lucide-react';
-import { TriangleOrientation, TrigRatioType, UnknownTarget } from '../types';
+import {
+  RatioFocus,
+  RightTriangleDiagram,
+  TriangleOrientation,
+  TrigRatioType,
+  UnknownTarget,
+} from '../types';
 import {
   AnglePool,
+  EquationSetupOption,
   exportPracticeSetToLatex,
   generatePracticeProblem,
   generatePracticeSet,
@@ -35,6 +42,46 @@ const ORIENTATION_CYCLE: { id: TriangleOrientation | 'random'; label: string }[]
   { id: 'inverted', label: 'Rotated 90°' },
 ];
 
+const SIDE_PAIR_CHOICES: {
+  id: TrigRatioType;
+  trigLabel: string;
+  sidesShort: string;
+  sidesFull: string;
+  firstLetter: 'O' | 'A';
+  secondLetter: 'H' | 'A';
+}[] = [
+  {
+    id: 'sin',
+    trigLabel: 'Sine',
+    sidesShort: 'O & H',
+    sidesFull: 'Opposite & Hypotenuse',
+    firstLetter: 'O',
+    secondLetter: 'H',
+  },
+  {
+    id: 'cos',
+    trigLabel: 'Cosine',
+    sidesShort: 'A & H',
+    sidesFull: 'Adjacent & Hypotenuse',
+    firstLetter: 'A',
+    secondLetter: 'H',
+  },
+  {
+    id: 'tan',
+    trigLabel: 'Tangent',
+    sidesShort: 'O & A',
+    sidesFull: 'Opposite & Adjacent',
+    firstLetter: 'O',
+    secondLetter: 'A',
+  },
+];
+
+function sideColorClass(letter: 'O' | 'A' | 'H') {
+  if (letter === 'O') return 'text-[var(--side-opp)]';
+  if (letter === 'A') return 'text-[var(--side-adj)]';
+  return 'text-[var(--side-hyp)]';
+}
+
 export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
   const [config, setConfig] = useState<PracticeConfig>({
     mode: 'similar',
@@ -45,7 +92,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
   });
 
   const [subView, setSubView] = useState<'interactive' | 'worksheet'>('interactive');
-  const [showTriangle, setShowTriangle] = useState(true);
+  const [showRoleHints, setShowRoleHints] = useState(false);
   const [problem, setProblem] = useState<PracticeProblem>(() =>
     generatePracticeProblem({
       mode: 'similar',
@@ -56,7 +103,22 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
     })
   );
 
-  // Interactive check state
+  // Guided 2-step setup state: Step 1 (Choose Related Sides) -> Step 2 (Set Up Equation) -> Step 3 (Solve)
+  const [chosenRatio, setChosenRatio] = useState<TrigRatioType | null>(null);
+  const [sidesMatched, setSidesMatched] = useState(false);
+  const [sideFeedback, setSideFeedback] = useState<{
+    status: 'correct' | 'incorrect';
+    message: string;
+  } | null>(null);
+
+  const [selectedEqId, setSelectedEqId] = useState<string | null>(null);
+  const [equationBuilt, setEquationBuilt] = useState(false);
+  const [eqFeedback, setEqFeedback] = useState<{
+    status: 'correct' | 'incorrect';
+    message: string;
+  } | null>(null);
+
+  // Interactive numerical check state (Step 3)
   const [studentInput, setStudentInput] = useState('');
   const [feedback, setFeedback] = useState<{
     status: 'correct' | 'trap' | 'incorrect';
@@ -83,11 +145,21 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
   const [showSheetAnswers, setShowSheetAnswers] = useState(false);
   const [copiedLatex, setCopiedLatex] = useState(false);
 
-  const regenerateInteractive = (nextCfg: PracticeConfig = config) => {
-    setProblem(generatePracticeProblem(nextCfg));
+  const resetInteractiveProgress = () => {
+    setChosenRatio(null);
+    setSidesMatched(false);
+    setSideFeedback(null);
+    setSelectedEqId(null);
+    setEquationBuilt(false);
+    setEqFeedback(null);
     setStudentInput('');
     setFeedback(null);
     setRevealedSteps(0);
+  };
+
+  const regenerateInteractive = (nextCfg: PracticeConfig = config) => {
+    setProblem(generatePracticeProblem(nextCfg));
+    resetInteractiveProgress();
   };
 
   const regenerateWorksheet = (nextCfg: PracticeConfig = config, count: number = sheetCount) => {
@@ -110,6 +182,61 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
     updateConfig({ orientation: next });
   };
 
+  const handleChooseSides = (picked: TrigRatioType) => {
+    setChosenRatio(picked);
+    if (picked === problem.ratio) {
+      setSidesMatched(true);
+      const choiceMeta = SIDE_PAIR_CHOICES.find((c) => c.id === picked)!;
+      setSideFeedback({
+        status: 'correct',
+        message:
+          config.mode === 'trig'
+            ? `Exactly right! The two active sides are ${choiceMeta.sidesFull} (${choiceMeta.sidesShort}), which uses ${choiceMeta.trigLabel}. Now set up the equation below.`
+            : `Exactly right! Both triangles link ${choiceMeta.sidesFull} (${choiceMeta.sidesShort}). Now set up the matching proportion below.`,
+      });
+    } else {
+      setSidesMatched(false);
+      const pickedMeta = SIDE_PAIR_CHOICES.find((c) => c.id === picked)!;
+      const missingWord =
+        picked === 'sin'
+          ? problem.ratio === 'cos'
+            ? 'Opposite (O)'
+            : 'Hypotenuse (H)'
+          : picked === 'cos'
+            ? problem.ratio === 'sin'
+              ? 'Adjacent (A)'
+              : 'Hypotenuse (H)'
+            : problem.ratio === 'sin'
+              ? 'Adjacent (A)'
+              : 'Opposite (O)';
+
+      setSideFeedback({
+        status: 'incorrect',
+        message: `Look closely at the highlighted ${pickedMeta.sidesShort} sides on the target triangle: the ${missingWord} side has no label or unknown. Try another pair of sides!`,
+      });
+    }
+  };
+
+  const handleChooseEquation = (opt: EquationSetupOption) => {
+    setSelectedEqId(opt.id);
+    if (opt.isCorrect) {
+      setEquationBuilt(true);
+      setEqFeedback({ status: 'correct', message: opt.feedback });
+    } else {
+      setEquationBuilt(false);
+      setEqFeedback({ status: 'incorrect', message: opt.feedback });
+    }
+  };
+
+  const handleSkipSetup = () => {
+    setChosenRatio(problem.ratio);
+    setSidesMatched(true);
+    setEquationBuilt(true);
+    setSelectedEqId('correct');
+    setSideFeedback(null);
+    setEqFeedback(null);
+  };
+
   const handleCheckAnswer = (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = studentInput.trim().replace(/[°cm\s]/gi, '');
@@ -123,10 +250,14 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
     }
 
     setAttemptCount((c) => c + 1);
-    const tolerance = problem.unknown === 'angle' ? 1.0 : Math.max(0.12, Math.abs(problem.exactAnswer) * 0.015);
+    const tolerance =
+      problem.unknown === 'angle' ? 1.0 : Math.max(0.12, Math.abs(problem.exactAnswer) * 0.015);
 
     if (Math.abs(numeric - problem.exactAnswer) <= tolerance) {
       setSolvedCount((c) => c + 1);
+      setChosenRatio(problem.ratio);
+      setSidesMatched(true);
+      setEquationBuilt(true);
       setFeedback({
         status: 'correct',
         message:
@@ -140,7 +271,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
 
     if (
       problem.commonTrapValue !== undefined &&
-      Math.abs(numeric - problem.commonTrapValue) <= Math.max(0.25, Math.abs(problem.commonTrapValue) * 0.03)
+      Math.abs(numeric - problem.commonTrapValue) <=
+        Math.max(0.25, Math.abs(problem.commonTrapValue) * 0.03)
     ) {
       setFeedback({
         status: 'trap',
@@ -154,7 +286,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
     setFeedback({
       status: 'incorrect',
       message:
-        'Not quite yet. Try revealing Step 1 below to double-check your ratio setup, then test your answer again.',
+        'Not quite yet. Double-check your equation setup or reveal Step 1 below, then test your answer again.',
     });
   };
 
@@ -170,7 +302,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
       onNotify('Copied worksheet LaTeX to clipboard');
       setTimeout(() => setCopiedLatex(false), 1800);
     } catch {
-      onNotify('Could not copy automatically — use Print Worksheet instead');
+      onNotify('Could not copy automatically — use Print Sheet instead');
     }
   };
 
@@ -191,6 +323,42 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
     return 'Unknown Angle (θ)';
   };
 
+  // Live diagram specs: show pair of triangles cleanly BEFORE ratio is revealed; highlight chosen sides live
+  const activeFocusRatio: RatioFocus = chosenRatio ?? 'all';
+  const revealColorCoding = showRoleHints || chosenRatio !== null || sidesMatched;
+
+  const targetDiagramSpec: RightTriangleDiagram = useMemo(
+    () => ({
+      ...problem.diagram,
+      colorCodeSides: revealColorCoding,
+      focusRatio: activeFocusRatio,
+    }),
+    [problem.diagram, revealColorCoding, activeFocusRatio]
+  );
+
+  const referenceDiagramSpec: RightTriangleDiagram = useMemo(() => {
+    // When solving for an unknown angle, show a conceptual template Reference Triangle (O, A, H)
+    // so the student still sees a clear pair of triangles first without spoiling the angle!
+    if (problem.unknown === 'angle') {
+      return {
+        type: 'rightTriangle',
+        angle: 'θ',
+        opp: 'Opposite',
+        adj: 'Adjacent',
+        hyp: 'Hypotenuse',
+        visualRatio: problem.diagram.visualRatio,
+        orientation: 'standard',
+        colorCodeSides: revealColorCoding,
+        focusRatio: activeFocusRatio,
+      };
+    }
+    return {
+      ...problem.referenceTriangle.diagram,
+      colorCodeSides: revealColorCoding,
+      focusRatio: activeFocusRatio,
+    };
+  }, [problem, revealColorCoding, activeFocusRatio]);
+
   return (
     <div className="space-y-6 print-only-full">
       {/* Header + Mode Switcher */}
@@ -202,13 +370,13 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
             </p>
             <h1 className="font-serif-display text-2xl md:text-3xl font-bold text-slate-900 [text-wrap:balance]">
               {config.mode === 'similar'
-                ? 'Explore & Solve Using Similar Triangles (No Trig Required)'
-                : 'Practice Solving Primary Trig Equations'}
+                ? 'Inspect Similar Triangles, Choose Related Sides & Solve'
+                : 'Inspect Triangles, Set Up Primary Trig Equations & Solve'}
             </h1>
             <p className="mt-2 text-sm text-slate-600 leading-relaxed">
               {config.mode === 'similar'
-                ? 'Students solve for missing sides (numerator or denominator) and discover unknown angles purely by scaling a colour-coded Reference Similar Triangle—building deep conceptual readiness before sin, cos, and tan.'
-                : 'Generate unlimited practice equations like 1/x = sin 30° or x/2 = sin 48° with unknowns in the numerator, denominator, or angle θ, with instant diagnostic feedback.'}
+                ? 'Examine the pair of similar right triangles first, pick which two sides are related (O, A, or H) to build the proportion, and solve without needing trig buttons.'
+                : 'Examine the pair of similar triangles first, identify which sides connect the given length and unknown to set up your sin, cos, or tan equation, and verify your solution.'}
             </p>
           </div>
 
@@ -378,16 +546,27 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
 
       {/* INTERACTIVE STUDIO */}
       {subView === 'interactive' && (
-        <section className="grid grid-cols-1 lg:grid-cols-[1.25fr_1fr] gap-6 items-start">
-          {/* Left: Active Problem + Diagrams */}
+        <section className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-6 items-start">
+          {/* Left: Pair of Triangles FIRST -> Step 1 (Choose Related Sides) -> Step 2 (Set Up Equation) */}
           <div className="bg-white border border-slate-200 rounded-2xl p-6 md:p-7 space-y-6">
+            {/* Top Status & Actions */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
-              <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
                 <span className="font-semibold text-teal-700">
-                  {ratioBadgeText(problem.ratio)}
+                  {!sidesMatched
+                    ? 'Step 1 of 3 · Choose Related Sides'
+                    : !equationBuilt
+                      ? 'Step 2 of 3 · Set Up Equation'
+                      : 'Step 3 of 3 · Solve Equation'}
                 </span>
-                <span aria-hidden="true">·</span>
-                <span>{unknownBadgeText(problem.unknown)}</span>
+                {sidesMatched && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-semibold text-slate-700">
+                      {ratioBadgeText(problem.ratio)}
+                    </span>
+                  </>
+                )}
                 {attemptCount > 0 && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -398,17 +577,20 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
-                {config.mode === 'trig' && (
-                  <button
-                    type="button"
-                    onClick={() => setShowTriangle((v) => !v)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
-                  >
-                    {showTriangle ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    {showTriangle ? 'Hide Diagram' : 'Show Diagram'}
-                  </button>
-                )}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  aria-pressed={showRoleHints}
+                  onClick={() => setShowRoleHints((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+                    showRoleHints
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  {showRoleHints ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  {showRoleHints ? 'Hide O/A/H Hints' : 'Show O/A/H Hints'}
+                </button>
                 <button
                   type="button"
                   onClick={() => regenerateInteractive()}
@@ -420,108 +602,254 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
               </div>
             </div>
 
-            {/* Prompt & Equation */}
-            <div>
-              <p className="text-sm md:text-[15px] text-slate-600 leading-relaxed mb-3">
-                <RichMathText text={problem.prompt} />
-              </p>
-              <div className="bg-slate-50 border border-slate-200 rounded-xl px-6 py-5 flex items-center justify-center text-2xl md:text-3xl text-slate-900 overflow-x-auto">
-                <MathDisplay expr={problem.equationLatex} />
-              </div>
-            </div>
-
-            {/* Diagrams: In Similar Triangles mode, show Reference Triangle + Target Triangle side-by-side! */}
-            {(config.mode === 'similar' || showTriangle) && (
-              <div className="space-y-3">
-                {/* O, A, H colour key */}
-                <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
-                  <span className="inline-flex items-center gap-1.5 text-rose-600">
-                    <span className="w-3.5 h-1 rounded-full bg-rose-600 inline-block" />
-                    O = Opposite
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-teal-700">
-                    <span className="w-3.5 h-1 rounded-full bg-teal-600 inline-block" />
-                    A = Adjacent
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-indigo-600">
-                    <span className="w-3.5 h-1 rounded-full bg-indigo-600 inline-block" />
-                    H = Hypotenuse
-                  </span>
-                </div>
-
-                {config.mode === 'similar' && problem.unknown !== 'angle' ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-                      <div className="text-xs font-semibold text-slate-500 mb-1">
-                        Reference Similar Triangle ({problem.referenceTriangle.angleDeg}°)
-                      </div>
-                      <GeometryDiagram spec={problem.referenceTriangle.diagram} />
-                    </div>
-                    <div className="bg-slate-50 border border-teal-200 rounded-xl p-3.5">
-                      <div className="text-xs font-semibold text-teal-800 mb-1">
-                        Target Triangle (Find x)
-                      </div>
-                      <GeometryDiagram spec={problem.diagram} />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="max-w-sm mx-auto bg-slate-50 border border-slate-200 rounded-xl p-4">
-                    <GeometryDiagram spec={problem.diagram} />
+            {/* 1. PAIR OF TRIANGLES FIRST */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium text-slate-700">
+                  {problem.unknown === 'angle'
+                    ? 'Inspect the pair of similar right triangles below to find the unknown angle θ:'
+                    : `Inspect the pair of similar ${problem.angleDeg}° right triangles below to find the missing side x:`}
+                </p>
+                {revealColorCoding && (
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+                    <span className="inline-flex items-center gap-1 text-[var(--side-opp)]">
+                      <span className="w-3 h-1 rounded-full bg-[var(--side-opp)] inline-block" />
+                      O
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[var(--side-adj)]">
+                      <span className="w-3 h-1 rounded-full bg-[var(--side-adj)] inline-block" />
+                      A
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[var(--side-hyp)]">
+                      <span className="w-3 h-1 rounded-full bg-[var(--side-hyp)] inline-block" />
+                      H
+                    </span>
                   </div>
                 )}
+              </div>
 
-                {/* Reference Similar Triangle Bank for Angle Discovery (without inverse trig!) */}
-                {config.mode === 'similar' &&
-                  problem.unknown === 'angle' &&
-                  problem.referenceBank && (
-                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                      <div className="text-xs font-semibold text-slate-700 mb-2.5">
-                        Reference Similar Right Triangles Bank (Compare O, A, and H to identify θ)
-                      </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-xs text-left border-collapse">
-                          <thead>
-                            <tr className="border-b border-slate-200 text-slate-500">
-                              <th className="py-1.5 pr-3 font-semibold">Angle θ</th>
-                              <th className="py-1.5 px-3 font-semibold text-rose-600">Opposite (O)</th>
-                              <th className="py-1.5 px-3 font-semibold text-teal-700">Adjacent (A)</th>
-                              <th className="py-1.5 px-3 font-semibold text-indigo-600">Hypotenuse (H)</th>
+              {/* Visually Separated Pair of Similar Triangles */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500 mb-1.5">
+                    <span>
+                      {problem.unknown === 'angle'
+                        ? 'Reference Right Triangle (Side Roles)'
+                        : `Reference Similar Triangle (${problem.referenceTriangle.angleDeg}°)`}
+                    </span>
+                    <span className="font-mono-num">k = 1.0×</span>
+                  </div>
+                  <GeometryDiagram spec={referenceDiagramSpec} />
+                </div>
+
+                <div className="bg-slate-50 border border-teal-200 rounded-xl p-4">
+                  <div className="flex items-center justify-between text-xs font-semibold text-teal-800 mb-1.5">
+                    <span>
+                      Target Triangle ({problem.unknown === 'angle' ? 'Find θ' : 'Find x'})
+                    </span>
+                    <span className="font-mono-num text-slate-500">∼</span>
+                  </div>
+                  <GeometryDiagram spec={targetDiagramSpec} />
+                </div>
+              </div>
+
+              {/* Reference Similar Triangle Bank for Angle Discovery (without inverse trig!) */}
+              {config.mode === 'similar' &&
+                problem.unknown === 'angle' &&
+                problem.referenceBank && (
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                    <div className="text-xs font-semibold text-slate-700 mb-2.5">
+                      Reference Similar Right Triangles Bank (Match your ratio to identify θ)
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-slate-500">
+                            <th className="py-1.5 pr-3 font-semibold">Angle θ</th>
+                            <th className="py-1.5 px-3 font-semibold text-[var(--side-opp)]">
+                              Opposite (O)
+                            </th>
+                            <th className="py-1.5 px-3 font-semibold text-[var(--side-adj)]">
+                              Adjacent (A)
+                            </th>
+                            <th className="py-1.5 px-3 font-semibold text-[var(--side-hyp)]">
+                              Hypotenuse (H)
+                            </th>
+                            {sidesMatched && (
                               <th className="py-1.5 pl-3 font-semibold text-slate-800">
                                 {ratioBadgeText(problem.ratio)}
                               </th>
-                            </tr>
-                          </thead>
-                          <tbody className="font-mono-num divide-y divide-slate-200/70">
-                            {problem.referenceBank.map((row) => {
-                              const num = problem.ratio === 'cos' ? row.adj : row.opp;
-                              const den = problem.ratio === 'tan' ? row.adj : row.hyp;
-                              return (
-                                <tr key={row.angle} className="text-slate-800">
-                                  <td className="py-2 pr-3 font-bold text-amber-800">{row.angle}°</td>
-                                  <td className="py-2 px-3">{row.opp} cm</td>
-                                  <td className="py-2 px-3">{row.adj} cm</td>
-                                  <td className="py-2 px-3">{row.hyp} cm</td>
+                            )}
+                          </tr>
+                        </thead>
+                        <tbody className="font-mono-num divide-y divide-slate-200/70">
+                          {problem.referenceBank.map((row) => {
+                            const num = problem.ratio === 'cos' ? row.adj : row.opp;
+                            const den = problem.ratio === 'tan' ? row.adj : row.hyp;
+                            return (
+                              <tr key={row.angle} className="text-slate-800">
+                                <td className="py-2 pr-3 font-bold text-amber-800">{row.angle}°</td>
+                                <td className="py-2 px-3">{row.opp} cm</td>
+                                <td className="py-2 px-3">{row.adj} cm</td>
+                                <td className="py-2 px-3">{row.hyp} cm</td>
+                                {sidesMatched && (
                                   <td className="py-2 pl-3 font-semibold text-slate-900">
                                     {(num / den).toFixed(3)}
                                   </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
+                                )}
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
-                  )}
+                  </div>
+                )}
+            </div>
+
+            {/* 2. STEP 1: CHOOSE RELATED SIDES */}
+            <div className="pt-5 border-t border-slate-100 space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-slate-900">
+                  Step 1. Which two sides are related in this pair of triangles?
+                </h2>
+                {!equationBuilt && (
+                  <button
+                    type="button"
+                    onClick={handleSkipSetup}
+                    className="text-xs font-semibold text-slate-500 hover:text-teal-700 transition-colors whitespace-nowrap"
+                  >
+                    Skip setup &amp; show equation →
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {SIDE_PAIR_CHOICES.map((choice) => {
+                  const isSelected = chosenRatio === choice.id;
+                  const isCorrectLocked = sidesMatched && choice.id === problem.ratio;
+                  const isWrongSelected = isSelected && !sidesMatched && choice.id !== problem.ratio;
+                  return (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      onClick={() => handleChooseSides(choice.id)}
+                      className={`text-left px-4 py-3 rounded-xl border transition-all ${
+                        isCorrectLocked
+                          ? 'bg-emerald-50 border-emerald-500 ring-1 ring-emerald-300'
+                          : isWrongSelected
+                            ? 'bg-rose-50 border-rose-400'
+                            : 'bg-slate-50 border-slate-200 hover:border-teal-600 hover:bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-slate-900">
+                          <span className={sideColorClass(choice.firstLetter)}>
+                            {choice.firstLetter}
+                          </span>{' '}
+                          &amp;{' '}
+                          <span className={sideColorClass(choice.secondLetter)}>
+                            {choice.secondLetter}
+                          </span>
+                        </span>
+                        {config.mode === 'trig' && (
+                          <span className="text-xs font-semibold text-slate-600">
+                            {choice.trigLabel}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-slate-600 mt-0.5">{choice.sidesFull}</div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {sideFeedback && (
+                <div
+                  role="status"
+                  className={`rounded-xl px-4 py-3 text-xs md:text-sm leading-relaxed border ${
+                    sideFeedback.status === 'correct'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-amber-50 border-amber-200 text-amber-950'
+                  }`}
+                >
+                  <RichMathText text={sideFeedback.message} />
+                </div>
+              )}
+            </div>
+
+            {/* 3. STEP 2: SET UP THE EQUATION (unlocks once related sides are chosen) */}
+            {sidesMatched && (
+              <div className="pt-5 border-t border-slate-100 space-y-3.5">
+                <h2 className="text-sm font-bold text-slate-900">
+                  Step 2. Set up the matching equation using your chosen sides:
+                </h2>
+
+                {!equationBuilt ? (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {problem.equationOptions.map((opt) => {
+                        const isPickedWrong = selectedEqId === opt.id && !opt.isCorrect;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => handleChooseEquation(opt)}
+                            className={`px-4 py-4 rounded-xl border flex items-center justify-center text-lg transition-all overflow-x-auto ${
+                              isPickedWrong
+                                ? 'bg-rose-50 border-rose-400 text-slate-900'
+                                : 'bg-slate-50 border-slate-200 hover:border-teal-600 hover:bg-white text-slate-900'
+                            }`}
+                          >
+                            <MathDisplay expr={opt.latex} />
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {eqFeedback && (
+                      <div
+                        role="status"
+                        className="rounded-xl px-4 py-3 text-xs md:text-sm leading-relaxed border bg-amber-50 border-amber-200 text-amber-950"
+                      >
+                        <RichMathText text={eqFeedback.message} />
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="bg-teal-50/60 border border-teal-300 rounded-xl px-6 py-5 flex items-center justify-center text-2xl md:text-3xl text-slate-900 overflow-x-auto">
+                      <MathDisplay expr={problem.equationLatex} />
+                    </div>
+                    {eqFeedback && (
+                      <p className="text-xs font-medium text-emerald-800">
+                        <RichMathText text={eqFeedback.message} />
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
 
-          {/* Right: Student Answer Check & Step-by-Step Scaffolding */}
+          {/* Right: Step 3 — Student Answer Check & Step-by-Step Scaffolding */}
           <div className="space-y-4">
             <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
-              <h2 className="font-serif-display text-lg font-bold text-slate-900">
-                Check Your Solution
-              </h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-serif-display text-lg font-bold text-slate-900">
+                  Step 3. Solve &amp; Check
+                </h2>
+                <span className="text-xs font-medium text-slate-500">
+                  {unknownBadgeText(problem.unknown)}
+                </span>
+              </div>
+
+              {!equationBuilt && (
+                <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5 leading-relaxed">
+                  Complete Steps 1 and 2 on the left to build your equation first — or enter your
+                  answer directly below if you already solved it from the triangles.
+                </p>
+              )}
 
               <form onSubmit={handleCheckAnswer} className="space-y-3">
                 <div>
@@ -626,8 +954,9 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
 
               {revealedSteps === 0 ? (
                 <p className="text-sm text-slate-500">
-                  Work through the problem first, then click <strong>Reveal Next Step</strong> to
-                  scaffold one stage at a time during class discussion.
+                  Choose the related sides and build your equation first, then click{' '}
+                  <strong>Reveal Next Step</strong> to scaffold one stage at a time during class
+                  discussion.
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -773,14 +1102,17 @@ export const PracticeView: React.FC<PracticeViewProps> = ({ onNotify }) => {
 
                   {config.mode === 'similar' && item.unknown !== 'angle' && (
                     <div className="text-[11px] font-mono-num text-slate-600 bg-slate-50 border border-slate-200/70 rounded-lg px-2.5 py-1.5">
-                      Ref {item.referenceTriangle.angleDeg}° triangle: O={item.referenceTriangle.opp} cm, A=
-                      {item.referenceTriangle.adj} cm, H={item.referenceTriangle.hyp} cm
+                      Ref {item.referenceTriangle.angleDeg}° triangle: O={item.referenceTriangle.opp}{' '}
+                      cm, A={item.referenceTriangle.adj} cm, H={item.referenceTriangle.hyp} cm
                     </div>
                   )}
 
                   {showSheetAnswers && (
                     <div className="pt-2.5 border-t border-slate-100 text-xs font-semibold text-teal-800 font-mono-num">
-                      Answer: {item.unknown === 'angle' ? `θ ≈ ${item.exactAnswer}°` : `x ≈ ${item.exactAnswer} cm`}
+                      Answer:{' '}
+                      {item.unknown === 'angle'
+                        ? `θ ≈ ${item.exactAnswer}°`
+                        : `x ≈ ${item.exactAnswer} cm`}
                     </div>
                   )}
                 </div>

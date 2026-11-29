@@ -241,6 +241,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
   const [orientation, setOrientation] = useState<TriangleOrientation>('standard');
   const [separated, setSeparated] = useState<boolean>(false);
   const [useTrigNames, setUseTrigNames] = useState<boolean>(true);
+  const [showSideValues, setShowSideValues] = useState<boolean>(true);
   const [hiddenSide, setHiddenSide] = useState<'none' | 'opp' | 'adj' | 'hyp'>('none');
 
   const rad = (angle * Math.PI) / 180;
@@ -288,13 +289,29 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
   const currentOrientMeta =
     ORIENTATION_LIST.find((o) => o.id === orientation) ?? ORIENTATION_LIST[0];
 
-  // Dynamic visual side labels driven by Sine / Cosine / Tangent toggle & hidden-side challenge
+  // Dynamic visual side labels driven by Sine / Cosine / Tangent toggle, Show/Hide Lengths, & hidden-side challenge
   const getDynamicLabels = (isReference: boolean) => {
+    const prefix = isReference ? { o: 'O₁', a: 'A₁', h: 'H₁' } : { o: 'O', a: 'A', h: 'H' };
+
+    // When numeric side length values are hidden, focus cleanly on conceptual side names
+    if (!showSideValues) {
+      if (ratioFocus === 'all') {
+        return {
+          opp: isReference ? `Opposite (${prefix.o})` : 'Opposite (O)',
+          adj: isReference ? `Adjacent (${prefix.a})` : 'Adjacent (A)',
+          hyp: isReference ? `Hypotenuse (${prefix.h})` : 'Hypotenuse (H)',
+        };
+      }
+      return {
+        opp: oppActive ? (isReference ? `Opposite (${prefix.o})` : 'Opposite (O)') : prefix.o,
+        adj: adjActive ? (isReference ? `Adjacent (${prefix.a})` : 'Adjacent (A)') : prefix.a,
+        hyp: hypActive ? (isReference ? `Hypotenuse (${prefix.h})` : 'Hypotenuse (H)') : prefix.h,
+      };
+    }
+
     const oVal = isReference ? baseOpp.toFixed(2) : hiddenSide === 'opp' ? '?' : `${opp.toFixed(2)} cm`;
     const aVal = isReference ? baseAdj.toFixed(2) : hiddenSide === 'adj' ? '?' : `${adj.toFixed(2)} cm`;
     const hVal = isReference ? '5.00' : hiddenSide === 'hyp' ? '?' : `${hyp.toFixed(2)} cm`;
-
-    const prefix = isReference ? { o: 'O₁', a: 'A₁', h: 'H₁' } : { o: 'O', a: 'A', h: 'H' };
 
     if (ratioFocus === 'all') {
       return {
@@ -329,8 +346,27 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
     };
   };
 
-  // Dynamic KaTeX formula callout synced to active Sine / Cosine / Tangent toggle
+  // Dynamic KaTeX formula callout synced to active Sine / Cosine / Tangent toggle & Length Visibility
   const activeRatioEquation = (() => {
+    if (!showSideValues) {
+      if (ratioFocus === 'sin') {
+        return useTrigNames
+          ? `\\sin(\\theta) = \\frac{\\text{Opposite}}{\\text{Hypotenuse}} = \\frac{O_1}{H_1} = \\frac{O}{H}`
+          : `\\frac{\\text{Opposite}}{\\text{Hypotenuse}} = \\frac{O_1}{H_1} = \\frac{O}{H}`;
+      }
+      if (ratioFocus === 'cos') {
+        return useTrigNames
+          ? `\\cos(\\theta) = \\frac{\\text{Adjacent}}{\\text{Hypotenuse}} = \\frac{A_1}{H_1} = \\frac{A}{H}`
+          : `\\frac{\\text{Adjacent}}{\\text{Hypotenuse}} = \\frac{A_1}{H_1} = \\frac{A}{H}`;
+      }
+      if (ratioFocus === 'tan') {
+        return useTrigNames
+          ? `\\tan(\\theta) = \\frac{\\text{Opposite}}{\\text{Adjacent}} = \\frac{O_1}{A_1} = \\frac{O}{A}`
+          : `\\frac{\\text{Opposite}}{\\text{Adjacent}} = \\frac{O_1}{A_1} = \\frac{O}{A}`;
+      }
+      return `\\theta = ${angle}^\\circ \\quad\\Longrightarrow\\quad \\text{Identify Opposite (O), Adjacent (A), and Hypotenuse (H)}`;
+    }
+
     const oStr = hiddenSide === 'opp' ? '?' : opp.toFixed(2);
     const aStr = hiddenSide === 'adj' ? '?' : adj.toFixed(2);
     const hStr = hiddenSide === 'hyp' ? '?' : hyp.toFixed(2);
@@ -725,12 +761,28 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
 
           <button
             type="button"
+            aria-pressed={!showSideValues}
+            onClick={() => setShowSideValues((v) => !v)}
+            title="Toggle numeric side length values on or off to focus on side labels (Opposite, Adjacent, Hypotenuse)"
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+              !showSideValues
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-white text-slate-700 border-slate-300 hover:border-teal-600 hover:text-teal-800'
+            }`}
+          >
+            {showSideValues ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            {showSideValues ? 'Hide Lengths' : 'Show Lengths'}
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               setAngle(37);
               setScale(1.4);
               setRatioFocus('all');
               setOrientation('standard');
               setSeparated(false);
+              setShowSideValues(true);
               setHiddenSide('none');
             }}
             className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap"
@@ -913,7 +965,9 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
                       fontSize="12"
                       fill="var(--svg-muted)"
                     >
-                      Dashed nested outline = reference triangle (k = 1.0×: O₁={baseOpp.toFixed(2)}, A₁={baseAdj.toFixed(2)}, H₁=5.00 cm)
+                      {showSideValues
+                        ? `Dashed nested outline = reference triangle (k = 1.0×: O₁=${baseOpp.toFixed(2)}, A₁=${baseAdj.toFixed(2)}, H₁=5.00 cm)`
+                        : 'Dashed nested outline = reference triangle (k = 1.0× · lengths hidden to focus on O, A, H)'}
                     </text>
                   </g>
                 )
@@ -1064,15 +1118,21 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
                   <span className="text-[var(--side-hyp)] font-bold">H</span>
                 </div>
                 <div className="font-mono-num text-xs text-slate-500 mt-0.5">
-                  {hiddenSide === 'opp' ? '?' : opp.toFixed(2)} ÷{' '}
-                  {hiddenSide === 'hyp' ? '?' : hyp.toFixed(2)}
-                  {!useTrigNames && (
-                    <span className="text-slate-400"> = {baseOpp.toFixed(2)} ÷ 5.00</span>
+                  {showSideValues ? (
+                    <>
+                      {hiddenSide === 'opp' ? '?' : opp.toFixed(2)} ÷{' '}
+                      {hiddenSide === 'hyp' ? '?' : hyp.toFixed(2)}
+                      {!useTrigNames && (
+                        <span className="text-slate-400"> = {baseOpp.toFixed(2)} ÷ 5.00</span>
+                      )}
+                    </>
+                  ) : (
+                    <span>Opposite ÷ Hypotenuse (lengths hidden)</span>
                   )}
                 </div>
               </div>
               <div className="font-mono-num text-xl font-bold text-slate-900">
-                {sinVal.toFixed(3)}
+                {showSideValues ? sinVal.toFixed(3) : 'O / H'}
               </div>
             </button>
 
@@ -1097,15 +1157,21 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
                   <span className="text-[var(--side-hyp)] font-bold">H</span>
                 </div>
                 <div className="font-mono-num text-xs text-slate-500 mt-0.5">
-                  {hiddenSide === 'adj' ? '?' : adj.toFixed(2)} ÷{' '}
-                  {hiddenSide === 'hyp' ? '?' : hyp.toFixed(2)}
-                  {!useTrigNames && (
-                    <span className="text-slate-400"> = {baseAdj.toFixed(2)} ÷ 5.00</span>
+                  {showSideValues ? (
+                    <>
+                      {hiddenSide === 'adj' ? '?' : adj.toFixed(2)} ÷{' '}
+                      {hiddenSide === 'hyp' ? '?' : hyp.toFixed(2)}
+                      {!useTrigNames && (
+                        <span className="text-slate-400"> = {baseAdj.toFixed(2)} ÷ 5.00</span>
+                      )}
+                    </>
+                  ) : (
+                    <span>Adjacent ÷ Hypotenuse (lengths hidden)</span>
                   )}
                 </div>
               </div>
               <div className="font-mono-num text-xl font-bold text-slate-900">
-                {cosVal.toFixed(3)}
+                {showSideValues ? cosVal.toFixed(3) : 'A / H'}
               </div>
             </button>
 
@@ -1130,18 +1196,24 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
                   <span className="text-[var(--side-adj)] font-bold">A</span>
                 </div>
                 <div className="font-mono-num text-xs text-slate-500 mt-0.5">
-                  {hiddenSide === 'opp' ? '?' : opp.toFixed(2)} ÷{' '}
-                  {hiddenSide === 'adj' ? '?' : adj.toFixed(2)}
-                  {!useTrigNames && (
-                    <span className="text-slate-400">
-                      {' '}
-                      = {baseOpp.toFixed(2)} ÷ {baseAdj.toFixed(2)}
-                    </span>
+                  {showSideValues ? (
+                    <>
+                      {hiddenSide === 'opp' ? '?' : opp.toFixed(2)} ÷{' '}
+                      {hiddenSide === 'adj' ? '?' : adj.toFixed(2)}
+                      {!useTrigNames && (
+                        <span className="text-slate-400">
+                          {' '}
+                          = {baseOpp.toFixed(2)} ÷ {baseAdj.toFixed(2)}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span>Opposite ÷ Adjacent (lengths hidden)</span>
                   )}
                 </div>
               </div>
               <div className="font-mono-num text-xl font-bold text-slate-900">
-                {tanVal.toFixed(3)}
+                {showSideValues ? tanVal.toFixed(3) : 'O / A'}
               </div>
             </button>
           </div>

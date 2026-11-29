@@ -23,6 +23,13 @@ export interface ReferenceBankEntry {
   hyp: number;
 }
 
+export interface EquationSetupOption {
+  id: string;
+  latex: string;
+  isCorrect: boolean;
+  feedback: string;
+}
+
 export interface PracticeProblem {
   id: string;
   mode: PracticeMode;
@@ -36,6 +43,8 @@ export interface PracticeProblem {
   orientation: TriangleOrientation;
   /** LaTeX equation presented to the student (in trig mode, or proportion prompt in similar mode) */
   equationLatex: string;
+  /** Guided setup equation choices (correct equation + 2 pedagogical distractors) */
+  equationOptions: EquationSetupOption[];
   /** Plain-language prompt */
   prompt: string;
   /** Target triangle diagram for the student */
@@ -92,6 +101,161 @@ function sidePairLabels(ratio: TrigRatioType): { num: 'O' | 'A'; den: 'H' | 'A';
   if (ratio === 'sin') return { num: 'O', den: 'H', numWord: 'Opposite (O)', denWord: 'Hypotenuse (H)' };
   if (ratio === 'cos') return { num: 'A', den: 'H', numWord: 'Adjacent (A)', denWord: 'Hypotenuse (H)' };
   return { num: 'O', den: 'A', numWord: 'Opposite (O)', denWord: 'Adjacent (A)' };
+}
+
+function shuffleOptions(options: EquationSetupOption[]): EquationSetupOption[] {
+  const copy = [...options];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function buildEquationOptions(params: {
+  mode: PracticeMode;
+  ratio: TrigRatioType;
+  unknown: UnknownTarget;
+  angleDeg: number;
+  equationLatex: string;
+  knownVal: number;
+  knownVal2?: number;
+  refSides: { opp: number; adj: number; hyp: number };
+  refNum: number;
+  refDen: number;
+}): EquationSetupOption[] {
+  const {
+    mode,
+    ratio,
+    unknown,
+    angleDeg,
+    equationLatex,
+    knownVal,
+    knownVal2,
+    refSides,
+    refNum,
+    refDen,
+  } = params;
+  const pair = sidePairLabels(ratio);
+  const trigFn = ratioNameFull(ratio);
+  const otherTrigFn = ratio === 'sin' ? '\\cos' : ratio === 'cos' ? '\\sin' : '\\sin';
+  const unusedRefVal =
+    ratio === 'sin' ? refSides.adj : ratio === 'cos' ? refSides.opp : refSides.hyp;
+  const unusedSideWord =
+    ratio === 'sin' ? 'Adjacent (A)' : ratio === 'cos' ? 'Opposite (O)' : 'Hypotenuse (H)';
+
+  const options: EquationSetupOption[] = [
+    {
+      id: 'correct',
+      latex: equationLatex,
+      isCorrect: true,
+      feedback: `Spot on! Both sides match ${pair.numWord} over ${pair.denWord} consistently.`,
+    },
+  ];
+
+  const addUnique = (id: string, latex: string, feedback: string) => {
+    if (!options.some((o) => o.latex === latex)) {
+      options.push({ id, latex, isCorrect: false, feedback });
+    }
+  };
+
+  if (unknown === 'numerator') {
+    if (mode === 'trig') {
+      addUnique(
+        'inverted',
+        `\\dfrac{${knownVal}}{x} = ${trigFn}(${angleDeg}^\\circ)`,
+        `Check numerator and denominator: ${pair.numWord} is $x$, and ${pair.denWord} is $${knownVal}\\text{ cm}$, so $x$ belongs on top.`
+      );
+      addUnique(
+        'wrong-fn',
+        `\\dfrac{x}{${knownVal}} = ${otherTrigFn}(${angleDeg}^\\circ)`,
+        `Look at the ratio name again: ${pair.numWord} over ${pair.denWord} corresponds to $${trigFn}(${angleDeg}^\\circ)$.`
+      );
+    } else {
+      addUnique(
+        'inverted',
+        `\\dfrac{${knownVal}}{x} = \\dfrac{${refNum}}{${refDen}}`,
+        `Watch corresponding order! In the reference triangle, ${pair.numWord} ($${refNum}$) is on top and ${pair.denWord} ($${refDen}$) is on the bottom — keep $x$ (${pair.num}) on top too.`
+      );
+      const swapAlt =
+        unusedRefVal !== refNum
+          ? `\\dfrac{x}{${knownVal}} = \\dfrac{${unusedRefVal}}{${refDen}}`
+          : `\\dfrac{x}{${knownVal}} = \\dfrac{${refNum}}{${refSides.hyp}}`;
+      addUnique(
+        'wrong-ref',
+        swapAlt,
+        `Check the reference triangle! $${unusedRefVal}\\text{ cm}$ is the ${unusedSideWord}, not the ${pair.numWord}.`
+      );
+    }
+  } else if (unknown === 'denominator') {
+    if (mode === 'trig') {
+      addUnique(
+        'inverted',
+        `\\dfrac{x}{${knownVal}} = ${trigFn}(${angleDeg}^\\circ)`,
+        `Careful — ${pair.numWord} is $${knownVal}\\text{ cm}$ and ${pair.denWord} is $x$, so $x$ belongs in the denominator!`
+      );
+      addUnique(
+        'wrong-fn',
+        `\\dfrac{${knownVal}}{x} = ${otherTrigFn}(${angleDeg}^\\circ)`,
+        `Double-check the trig ratio: ${pair.numWord} divided by ${pair.denWord} is $${trigFn}(${angleDeg}^\\circ)$.`
+      );
+    } else {
+      addUnique(
+        'inverted',
+        `\\dfrac{x}{${knownVal}} = \\dfrac{${refNum}}{${refDen}}`,
+        `Check corresponding sides: ${pair.numWord} ($${knownVal}\\text{ cm}$) matches $${refNum}\\text{ cm}$ in the numerator, and ${pair.denWord} ($x$) belongs in the denominator.`
+      );
+      const swapAlt =
+        unusedRefVal !== refDen
+          ? `\\dfrac{${knownVal}}{x} = \\dfrac{${refNum}}{${unusedRefVal}}`
+          : `\\dfrac{${knownVal}}{x} = \\dfrac{${refSides.hyp}}{${refDen}}`;
+      addUnique(
+        'wrong-ref',
+        swapAlt,
+        `Check the reference triangle carefully — match ${pair.numWord} to $${refNum}\\text{ cm}$ and ${pair.denWord} to $${refDen}\\text{ cm}$.`
+      );
+    }
+  } else {
+    // unknown === 'angle'
+    const numVal = knownVal;
+    const denVal = knownVal2 ?? refDen;
+    if (mode === 'trig') {
+      addUnique(
+        'inverted',
+        `${trigFn}(\\theta) = \\dfrac{${denVal}}{${numVal}}`,
+        `Check numerator and denominator: $${trigFn}(\\theta) = \\frac{\\text{${pair.num}}}{\\text{${pair.den}}}$, so $${numVal}\\text{ cm}$ goes on top.`
+      );
+      addUnique(
+        'wrong-fn',
+        `${otherTrigFn}(\\theta) = \\dfrac{${numVal}}{${denVal}}`,
+        `The given sides are ${pair.numWord} and ${pair.denWord}, which define $${trigFn}(\\theta)$.`
+      );
+    } else {
+      addUnique(
+        'inverted',
+        `\\dfrac{\\text{${pair.num}}}{\\text{${pair.den}}} = \\dfrac{${denVal}}{${numVal}} \\;\\Rightarrow\\; \\theta = \\;?`,
+        `Careful — ${pair.numWord} is $${numVal}\\text{ cm}$ and ${pair.denWord} is $${denVal}\\text{ cm}$, so put $${numVal}$ in the numerator.`
+      );
+      addUnique(
+        'wrong-sum',
+        `\\dfrac{\\text{${pair.num}}}{\\text{${pair.den}}} = \\dfrac{${numVal}}{${roundTo(numVal + denVal, 1)}} \\;\\Rightarrow\\; \\theta = \\;?`,
+        `Compare the two side lengths directly ($${numVal}\\text{ cm}$ divided by $${denVal}\\text{ cm}$) rather than adding them.`
+      );
+    }
+  }
+
+  // Fallback safeguard so there are always 3 distinct options even for symmetric 45° triangles
+  if (options.length < 3) {
+    addUnique(
+      'fallback',
+      mode === 'trig'
+        ? `x \\cdot ${knownVal} = ${trigFn}(${angleDeg}^\\circ)`
+        : `\\dfrac{x}{${refDen}} = \\dfrac{${refNum}}{${knownVal}}`,
+      `Check how each triangle's ${pair.numWord} and ${pair.denWord} line up as matching ratios.`
+    );
+  }
+
+  return shuffleOptions(options);
 }
 
 /**
@@ -221,6 +385,18 @@ export function generatePracticeProblem(config: PracticeConfig): PracticeProblem
             },
           ];
 
+    const equationOptions = buildEquationOptions({
+      mode: config.mode,
+      ratio,
+      unknown,
+      angleDeg,
+      equationLatex,
+      knownVal: knownDen,
+      refSides,
+      refNum,
+      refDen,
+    });
+
     return {
       id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       mode: config.mode,
@@ -232,6 +408,7 @@ export function generatePracticeProblem(config: PracticeConfig): PracticeProblem
       unit: 'cm',
       orientation,
       equationLatex,
+      equationOptions,
       prompt,
       diagram,
       referenceTriangle: { angleDeg, ...refSides, diagram: refDiagram },
@@ -312,6 +489,18 @@ export function generatePracticeProblem(config: PracticeConfig): PracticeProblem
             },
           ];
 
+    const equationOptions = buildEquationOptions({
+      mode: config.mode,
+      ratio,
+      unknown,
+      angleDeg,
+      equationLatex,
+      knownVal: knownNum,
+      refSides,
+      refNum,
+      refDen,
+    });
+
     return {
       id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       mode: config.mode,
@@ -323,6 +512,7 @@ export function generatePracticeProblem(config: PracticeConfig): PracticeProblem
       unit: 'cm',
       orientation,
       equationLatex,
+      equationOptions,
       prompt,
       diagram,
       referenceTriangle: { angleDeg, ...refSides, diagram: refDiagram },
@@ -420,6 +610,19 @@ export function generatePracticeProblem(config: PracticeConfig): PracticeProblem
           },
         ];
 
+  const equationOptions = buildEquationOptions({
+    mode: config.mode,
+    ratio,
+    unknown,
+    angleDeg,
+    equationLatex,
+    knownVal: scaledNum,
+    knownVal2: scaledDen,
+    refSides,
+    refNum,
+    refDen,
+  });
+
   return {
     id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     mode: config.mode,
@@ -432,6 +635,7 @@ export function generatePracticeProblem(config: PracticeConfig): PracticeProblem
     unit: '°',
     orientation,
     equationLatex,
+    equationOptions,
     prompt,
     diagram,
     referenceTriangle: { angleDeg, ...refSides, diagram: refDiagram },
