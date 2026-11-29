@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ArrowLeft, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, RotateCcw, RotateCw } from 'lucide-react';
+import { RatioFocus, TriangleOrientation } from '../types';
 import { MathDisplay } from './MathDisplay';
 
 interface RatioExplorerViewProps {
@@ -14,13 +15,192 @@ const ANCHOR_ANGLES = [
   { deg: 60, label: '60°' },
 ];
 
+const ORIENTATION_LIST: {
+  id: TriangleOrientation;
+  shortLabel: string;
+  label: string;
+  separated: boolean;
+}[] = [
+  { id: 'standard', shortLabel: 'Nested', label: 'Nested (Shared Vertex)', separated: false },
+  { id: 'mirrored', shortLabel: 'Mirrored', label: 'Mirrored (Separated Pair)', separated: true },
+  { id: 'rotated90', shortLabel: 'Rotated 90°', label: 'Rotated 90° (Separated Pair)', separated: true },
+  { id: 'inverted', shortLabel: 'Inverted', label: 'Inverted (Shared Vertex)', separated: false },
+];
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+interface TrianglePoints {
+  A: Point; // theta vertex
+  B: Point; // complementary angle vertex
+  C: Point; // 90 deg vertex
+}
+
+function outwardLabel(p: Point, q: Point, third: Point, dist: number): Point {
+  const mx = (p.x + q.x) / 2;
+  const my = (p.y + q.y) / 2;
+  const dx = q.x - p.x;
+  const dy = q.y - p.y;
+  const len = Math.hypot(dx, dy) || 1;
+  let nx = -dy / len;
+  let ny = dx / len;
+  if (nx * (third.x - mx) + ny * (third.y - my) > 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  return { x: mx + nx * dist, y: my + ny * dist };
+}
+
+function renderRightAngleSquare(tri: TrianglePoints, size = 12) {
+  const { A, B, C } = tri;
+  const uCA = {
+    x: (A.x - C.x) / (Math.hypot(A.x - C.x, A.y - C.y) || 1),
+    y: (A.y - C.y) / (Math.hypot(A.x - C.x, A.y - C.y) || 1),
+  };
+  const uCB = {
+    x: (B.x - C.x) / (Math.hypot(B.x - C.x, B.y - C.y) || 1),
+    y: (B.y - C.y) / (Math.hypot(B.x - C.x, B.y - C.y) || 1),
+  };
+  const p1 = { x: C.x + uCA.x * size, y: C.y + uCA.y * size };
+  const p2 = { x: C.x + (uCA.x + uCB.x) * size, y: C.y + (uCA.y + uCB.y) * size };
+  const p3 = { x: C.x + uCB.x * size, y: C.y + uCB.y * size };
+  return `${p1.x.toFixed(1)},${p1.y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)} ${p3.x.toFixed(1)},${p3.y.toFixed(1)}`;
+}
+
+function getAngleArcData(tri: TrianglePoints, maxRadius = 36) {
+  const { A, B, C } = tri;
+  const a1 = Math.atan2(C.y - A.y, C.x - A.x);
+  const a2 = Math.atan2(B.y - A.y, B.x - A.x);
+  const delta = Math.atan2(Math.sin(a2 - a1), Math.cos(a2 - a1));
+  const legLen = Math.min(
+    Math.hypot(C.x - A.x, C.y - A.y),
+    Math.hypot(B.x - A.x, B.y - A.y)
+  );
+  const r = Math.min(maxRadius, Math.max(16, legLen * 0.4));
+  const sx = A.x + r * Math.cos(a1);
+  const sy = A.y + r * Math.sin(a1);
+  const ex = A.x + r * Math.cos(a2);
+  const ey = A.y + r * Math.sin(a2);
+  const sweep = delta > 0 ? 1 : 0;
+  const mid = a1 + delta / 2;
+  const lx = A.x + (r + 18) * Math.cos(mid);
+  const ly = A.y + (r + 18) * Math.sin(mid) + 4;
+  return {
+    fillD: `M ${A.x.toFixed(1)} ${A.y.toFixed(1)} L ${sx.toFixed(1)} ${sy.toFixed(1)} A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 ${sweep} ${ex.toFixed(1)} ${ey.toFixed(1)} Z`,
+    strokeD: `M ${sx.toFixed(1)} ${sy.toFixed(1)} A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 ${sweep} ${ex.toFixed(1)} ${ey.toFixed(1)}`,
+    lx,
+    ly,
+  };
+}
+
+/**
+ * Builds nested (shared-vertex) triangle coordinates for 'standard' and 'inverted'.
+ */
+function buildNestedGeometry(
+  orientation: 'standard' | 'inverted',
+  pAdj: number,
+  pOpp: number
+): TrianglePoints {
+  if (orientation === 'inverted') {
+    // Flipped upside down: theta at top-left, 90° at top-right, B below C
+    const A = { x: 118, y: 66 };
+    const C = { x: A.x + pAdj, y: A.y };
+    const B = { x: C.x, y: C.y + pOpp };
+    return { A, B, C };
+  }
+  // 'standard' nested: theta at bottom-left, 90° at bottom-right
+  const A = { x: 118, y: 274 };
+  const C = { x: A.x + pAdj, y: A.y };
+  const B = { x: C.x, y: C.y - pOpp };
+  return { A, B, C };
+}
+
+/**
+ * Builds separated pair geometry inside a 640x340 SVG:
+ * - Left half (x ~ 58..270): upright Reference Triangle (k = 1.0x)
+ * - Right half (x ~ 355..585): Scaled Triangle (k) in either 'mirrored' or 'rotated90' orientation
+ */
+function buildSeparatedPair(
+  orientation: 'mirrored' | 'rotated90',
+  baseAdj: number,
+  baseOpp: number,
+  scaledAdj: number,
+  scaledOpp: number
+): { refTri: TrianglePoints; scaledTri: TrianglePoints } {
+  // Fit both triangles at the SAME pixel-per-cm scale so size difference k is visually true!
+  const refMaxW = 165;
+  const refMaxH = 180;
+  const rightMaxW = 195;
+  const rightMaxH = 195;
+
+  const sW = orientation === 'rotated90' ? scaledOpp : scaledAdj;
+  const sH = orientation === 'rotated90' ? scaledAdj : scaledOpp;
+
+  const pxPerCm = Math.min(
+    24,
+    refMaxW / Math.max(baseAdj, 0.5),
+    refMaxH / Math.max(baseOpp, 0.5),
+    rightMaxW / Math.max(sW, 0.5),
+    rightMaxH / Math.max(sH, 0.5)
+  );
+
+  const rAdj = baseAdj * pxPerCm;
+  const rOpp = baseOpp * pxPerCm;
+  const aAdj = scaledAdj * pxPerCm;
+  const aOpp = scaledOpp * pxPerCm;
+
+  // Left: Reference triangle centered in [45..265], bottom aligned around y=258
+  const refCenterX = 152;
+  const refBaseY = 258;
+  const refA = { x: refCenterX - rAdj / 2, y: refBaseY };
+  const refC = { x: refCenterX + rAdj / 2, y: refBaseY };
+  const refB = { x: refC.x, y: refBaseY - rOpp };
+
+  // Right: Scaled triangle centered in [365..600]
+  const rightCenterX = 482;
+  const rightMidY = 178;
+
+  if (orientation === 'mirrored') {
+    // Mirrored horizontally: 90° at bottom-left, theta at bottom-right
+    const baseY = Math.min(272, rightMidY + aOpp / 2);
+    const C = { x: rightCenterX - aAdj / 2, y: baseY };
+    const A = { x: rightCenterX + aAdj / 2, y: baseY };
+    const B = { x: C.x, y: baseY - aOpp };
+    return {
+      refTri: { A: refA, B: refB, C: refC },
+      scaledTri: { A, B, C },
+    };
+  }
+
+  // 'rotated90': Rotated 90° so Adjacent is VERTICAL (A bottom-left -> C top-left) and Opposite is HORIZONTAL (C top-left -> B top-right)
+  const leftX = rightCenterX - aOpp / 2;
+  const topY = rightMidY - aAdj / 2;
+  const C = { x: leftX, y: topY };
+  const A = { x: leftX, y: topY + aAdj };
+  const B = { x: leftX + aOpp, y: topY };
+  return {
+    refTri: { A: refA, B: refB, C: refC },
+    scaledTri: { A, B, C },
+  };
+}
+
 export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) => {
   const [angle, setAngle] = useState<number>(37);
-  const [scale, setScale] = useState<number>(1.0);
+  const [scale, setScale] = useState<number>(1.4);
+  const [ratioFocus, setRatioFocus] = useState<RatioFocus>('all');
+  const [orientation, setOrientation] = useState<TriangleOrientation>('standard');
+  const [useTrigNames, setUseTrigNames] = useState<boolean>(false);
+  const [hiddenSide, setHiddenSide] = useState<'none' | 'opp' | 'adj' | 'hyp'>('none');
 
   const rad = (angle * Math.PI) / 180;
-  // Base hypotenuse = 5 cm so 37°/53° show clean ~3-4-5 cm right triangles
-  const hyp = 5 * scale;
+  // Base triangle (k=1.0) has hypotenuse = 5 cm so 37°/53° show crisp ~3-4-5 cm sides
+  const baseHyp = 5;
+  const baseOpp = baseHyp * Math.sin(rad);
+  const baseAdj = baseHyp * Math.cos(rad);
+
+  const hyp = baseHyp * scale;
   const opp = hyp * Math.sin(rad);
   const adj = hyp * Math.cos(rad);
 
@@ -28,209 +208,528 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
   const cosVal = Math.cos(rad);
   const tanVal = Math.tan(rad);
 
-  // SVG coordinate projection (keeping k=1.0 ghost triangle visible for direct visual comparison)
-  const pxPerUnit = 28;
-  const ax = 48;
-  const ay = 266;
+  const oppActive = ratioFocus === 'all' || ratioFocus === 'sin' || ratioFocus === 'tan';
+  const adjActive = ratioFocus === 'all' || ratioFocus === 'cos' || ratioFocus === 'tan';
+  const hypActive = ratioFocus === 'all' || ratioFocus === 'sin' || ratioFocus === 'cos';
 
-  const gAdj = 5 * Math.cos(rad) * pxPerUnit;
-  const gOpp = 5 * Math.sin(rad) * pxPerUnit;
+  const currentOrientMeta =
+    ORIENTATION_LIST.find((o) => o.id === orientation) ?? ORIENTATION_LIST[0];
+  const isSeparated = currentOrientMeta.separated;
 
-  const curAdj = adj * pxPerUnit;
-  const curOpp = opp * pxPerUnit;
+  const cycleOrientation = () => {
+    const idx = ORIENTATION_LIST.findIndex((o) => o.id === orientation);
+    setOrientation(ORIENTATION_LIST[(idx + 1) % ORIENTATION_LIST.length].id);
+  };
 
-  const maxX = Math.max(ax + curAdj + 74, ax + gAdj + 74);
-  const minY = Math.min(ay - curOpp - 38, ay - gOpp - 38);
-  const fitScale = Math.min(1, 440 / (maxX - 18), 252 / (ay - minY));
+  // Compute SVG geometry based on whether the pair is separated (Mirrored / Rotated 90°) or nested (Nested / Inverted)
+  let nestedActive: TrianglePoints | null = null;
+  let nestedGhost: TrianglePoints | null = null;
+  let separatedRef: TrianglePoints | null = null;
+  let separatedScaled: TrianglePoints | null = null;
 
-  const pAdj = curAdj * fitScale;
-  const pOpp = curOpp * fitScale;
-  const pgAdj = gAdj * fitScale;
-  const pgOpp = gOpp * fitScale;
-
-  const cx = ax + pAdj;
-  const cy = ay;
-  const bx = cx;
-  const by = cy - pOpp;
-
-  const r = Math.min(40, pAdj * 0.45);
-  const arcX2 = ax + r * Math.cos(rad);
-  const arcY2 = ay - r * Math.sin(rad);
-  const labelAng = rad / 2;
-  const lx = ax + (r + 20) * Math.cos(labelAng);
-  const ly = ay - (r + 17) * Math.sin(labelAng) + 4;
-
-  const mx = (ax + bx) / 2;
-  const my = (ay + by) / 2;
-  const nx = -Math.sin(rad);
-  const ny = -Math.cos(rad);
+  if (isSeparated) {
+    const pair = buildSeparatedPair(
+      orientation as 'mirrored' | 'rotated90',
+      baseAdj,
+      baseOpp,
+      adj,
+      opp
+    );
+    separatedRef = pair.refTri;
+    separatedScaled = pair.scaledTri;
+  } else {
+    const pxPerUnit = 26;
+    const rawX = Math.max(adj, baseAdj) * pxPerUnit;
+    const rawY = Math.max(opp, baseOpp) * pxPerUnit;
+    const fitScale = Math.min(1, 380 / Math.max(rawX, 1), 204 / Math.max(rawY, 1));
+    nestedActive = buildNestedGeometry(
+      orientation as 'standard' | 'inverted',
+      adj * pxPerUnit * fitScale,
+      opp * pxPerUnit * fitScale
+    );
+    nestedGhost = buildNestedGeometry(
+      orientation as 'standard' | 'inverted',
+      baseAdj * pxPerUnit * fitScale,
+      baseOpp * pxPerUnit * fitScale
+    );
+  }
 
   const isScaled = Math.abs(scale - 1.0) > 0.01;
+
+  const renderColourCodedTriangle = (
+    tri: TrianglePoints,
+    sideValues: { opp: string; adj: string; hyp: string },
+    isReferenceMuted = false
+  ) => {
+    const angleArc = getAngleArcData(tri, isReferenceMuted ? 26 : 34);
+    const oppPos = outwardLabel(tri.B, tri.C, tri.A, isReferenceMuted ? 24 : 28);
+    const adjPos = outwardLabel(tri.A, tri.C, tri.B, isReferenceMuted ? 22 : 24);
+    const hypPos = outwardLabel(tri.A, tri.B, tri.C, isReferenceMuted ? 22 : 24);
+    const strokeW = isReferenceMuted ? 2.4 : 3.6;
+
+    return (
+      <g>
+        <polygon
+          points={`${tri.A.x.toFixed(1)},${tri.A.y.toFixed(1)} ${tri.C.x.toFixed(1)},${tri.C.y.toFixed(1)} ${tri.B.x.toFixed(1)},${tri.B.y.toFixed(1)}`}
+          fill={isReferenceMuted ? 'rgba(100, 116, 139, 0.05)' : 'rgba(15, 23, 42, 0.03)'}
+          stroke="none"
+        />
+
+        {/* Right angle box */}
+        <polyline
+          points={renderRightAngleSquare(tri, isReferenceMuted ? 10 : 13)}
+          fill="none"
+          stroke="var(--svg-ink)"
+          strokeWidth="1.6"
+        />
+
+        {/* Reference Angle Arc */}
+        <path d={angleArc.fillD} fill="var(--svg-warm-fill)" />
+        <path d={angleArc.strokeD} fill="none" stroke="var(--svg-warm)" strokeWidth="2.2" />
+        <text
+          x={angleArc.lx.toFixed(1)}
+          y={angleArc.ly.toFixed(1)}
+          textAnchor="middle"
+          fontSize={isReferenceMuted ? '12.5' : '14'}
+          fontWeight="700"
+          fill="var(--svg-warm)"
+        >
+          {angle}°
+        </text>
+
+        {/* Opposite (O = BC) */}
+        <line
+          x1={tri.B.x}
+          y1={tri.B.y}
+          x2={tri.C.x}
+          y2={tri.C.y}
+          stroke={oppActive ? 'var(--side-opp)' : 'var(--side-dim)'}
+          strokeWidth={oppActive ? strokeW : 1.6}
+          strokeDasharray={oppActive ? undefined : '5 4'}
+          strokeLinecap="round"
+        />
+
+        {/* Adjacent (A = AC) */}
+        <line
+          x1={tri.A.x}
+          y1={tri.A.y}
+          x2={tri.C.x}
+          y2={tri.C.y}
+          stroke={adjActive ? 'var(--side-adj)' : 'var(--side-dim)'}
+          strokeWidth={adjActive ? strokeW : 1.6}
+          strokeDasharray={adjActive ? undefined : '5 4'}
+          strokeLinecap="round"
+        />
+
+        {/* Hypotenuse (H = AB) */}
+        <line
+          x1={tri.A.x}
+          y1={tri.A.y}
+          x2={tri.B.x}
+          y2={tri.B.y}
+          stroke={hypActive ? 'var(--side-hyp)' : 'var(--side-dim)'}
+          strokeWidth={hypActive ? strokeW : 1.6}
+          strokeDasharray={hypActive ? undefined : '5 4'}
+          strokeLinecap="round"
+        />
+
+        {/* Labels */}
+        <text
+          x={oppPos.x.toFixed(1)}
+          y={(oppPos.y + 4).toFixed(1)}
+          textAnchor="middle"
+          fontSize={isReferenceMuted ? '12.5' : '13.5'}
+          fontWeight="700"
+          fill={oppActive ? 'var(--side-opp)' : 'var(--side-dim)'}
+        >
+          {sideValues.opp}
+        </text>
+
+        <text
+          x={adjPos.x.toFixed(1)}
+          y={(adjPos.y + 4).toFixed(1)}
+          textAnchor="middle"
+          fontSize={isReferenceMuted ? '12.5' : '13.5'}
+          fontWeight="700"
+          fill={adjActive ? 'var(--side-adj)' : 'var(--side-dim)'}
+        >
+          {sideValues.adj}
+        </text>
+
+        <text
+          x={hypPos.x.toFixed(1)}
+          y={(hypPos.y + 4).toFixed(1)}
+          textAnchor="middle"
+          fontSize={isReferenceMuted ? '12.5' : '13.5'}
+          fontWeight="700"
+          fill={hypActive ? 'var(--side-hyp)' : 'var(--side-dim)'}
+        >
+          {sideValues.hyp}
+        </text>
+      </g>
+    );
+  };
 
   return (
     <div className="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-6 border-b border-slate-100">
+      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pb-6 border-b border-slate-100">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold text-teal-700 mb-1.5">
-            Interactive Classroom Warm-Up · Similar Right Triangles
+            Interactive Classroom Warm-Up · Similar Right Triangles &amp; Side Ratios
           </p>
           <h1 className="font-serif-display text-2xl md:text-3xl font-bold text-slate-900 [text-wrap:balance]">
-            Why Do Similar Right Triangles Create Trig Ratios?
+            {useTrigNames
+              ? 'Connecting Similar Triangles to Sine, Cosine & Tangent'
+              : 'Exploring Constant Side Ratios with Similar Triangles'}
           </h1>
           <p className="mt-2 text-sm md:text-[15px] text-slate-600 leading-relaxed">
-            Project this before introducing tangent, sine, or cosine. Drag the{' '}
-            <strong className="text-slate-900">Scale Factor (k)</strong> slider while keeping the
-            angle fixed and ask: <em>“Which numbers change, and which numbers refuse to budge?”</em>
+            {useTrigNames
+              ? 'Toggle Sine, Cosine, or Tangent to spotlight colour-coded sides (O, A, H), and separate or rotate the similar triangle pair to prove side names depend only on angle θ.'
+              : 'Explore before naming sin, cos, or tan: drag Scale Factor (k) and switch between nested and separated orientations while students observe which lengths scale and which O, A, H ratios stay constant.'}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setAngle(37);
-              setScale(1.0);
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div
+            className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg"
+            role="tablist"
+            aria-label="Conceptual vocabulary mode"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Reset
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!useTrigNames}
+              onClick={() => setUseTrigNames(false)}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                !useTrigNames
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Similar Triangles (No Trig)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={useTrigNames}
+              onClick={() => setUseTrigNames(true)}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                useTrigNames
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Trig Names (sin / cos / tan)
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={onBack}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to Strings
+            Strings
           </button>
         </div>
       </div>
 
-      {/* Two-Zone Sandbox Layout (60% Interactive Stage / 40% Control & Concept Deck) */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-7 items-start">
-        {/* Left Zone: Interactive Triangle Stage */}
+      {/* Stage Controls Strip: Ratio Focus Toggle + Orientation Selector */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
+        {/* Sine / Cosine / Tangent Toggle */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-slate-500">Focus Ratio:</span>
+          <div
+            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-200/75 rounded-lg"
+            role="tablist"
+            aria-label="Toggle active side ratio"
+          >
+            {(
+              [
+                { id: 'all', label: 'All Sides' },
+                { id: 'sin', label: useTrigNames ? 'Sine (O / H)' : 'O / H' },
+                { id: 'cos', label: useTrigNames ? 'Cosine (A / H)' : 'A / H' },
+                { id: 'tan', label: useTrigNames ? 'Tangent (O / A)' : 'O / A' },
+              ] as { id: RatioFocus; label: string }[]
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                role="tab"
+                aria-selected={ratioFocus === opt.id}
+                onClick={() => setRatioFocus(opt.id)}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  ratioFocus === opt.id
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Orientation Controls: Direct 4-way selector + Cycle & Reset */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-slate-500">Orientation:</span>
+          <div
+            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-200/75 rounded-lg"
+            role="tablist"
+            aria-label="Select triangle pair orientation"
+          >
+            {ORIENTATION_LIST.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                role="tab"
+                aria-selected={orientation === o.id}
+                onClick={() => setOrientation(o.id)}
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  orientation === o.id
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {o.shortLabel}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={cycleOrientation}
+            title="Next orientation"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:border-teal-600 hover:text-teal-800 transition-colors whitespace-nowrap"
+          >
+            <RotateCw className="w-3.5 h-3.5 text-teal-700" />
+            Flip
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setAngle(37);
+              setScale(1.4);
+              setRatioFocus('all');
+              setOrientation('standard');
+              setHiddenSide('none');
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Reset
+          </button>
+        </div>
+      </div>
+
+      {/* Two-Zone Sandbox Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-7 items-start">
+        {/* Left Zone: Interactive Colour-Coded Triangle Stage */}
         <div className="space-y-4">
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 md:p-5">
+            {/* Colour Legend for O, A, H + Layout Indicator */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-2 border-b border-slate-200/80 text-xs font-semibold">
+              <div className="flex flex-wrap items-center gap-4">
+                <span
+                  className={`inline-flex items-center gap-1.5 ${oppActive ? 'text-rose-600' : 'text-slate-400'}`}
+                >
+                  <span className="w-4 h-1 rounded-full bg-rose-600 inline-block" aria-hidden="true" />
+                  O — Opposite
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 ${adjActive ? 'text-teal-700' : 'text-slate-400'}`}
+                >
+                  <span className="w-4 h-1 rounded-full bg-teal-600 inline-block" aria-hidden="true" />
+                  A — Adjacent
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 ${hypActive ? 'text-indigo-600' : 'text-slate-400'}`}
+                >
+                  <span className="w-4 h-1 rounded-full bg-indigo-600 inline-block" aria-hidden="true" />
+                  H — Hypotenuse
+                </span>
+              </div>
+              <span className="text-slate-500 font-medium">{currentOrientMeta.label}</span>
+            </div>
+
             <svg
-              viewBox="0 0 500 315"
+              viewBox="0 0 640 340"
               className="w-full h-auto block"
               role="img"
-              aria-label={`Interactive similar right triangle with angle ${angle} degrees and scale factor ${scale.toFixed(1)}`}
+              aria-label={`Interactive colour-coded similar triangle pair at ${angle} degrees, scale ${scale.toFixed(1)}, orientation ${currentOrientMeta.label}`}
             >
-              {/* Coordinate Axes */}
-              <line x1="22" y1={ay} x2="482" y2={ay} stroke="var(--svg-grid)" strokeWidth="1.4" />
-              <line x1={ax} y1="18" x2={ax} y2="290" stroke="var(--svg-grid)" strokeWidth="1.4" />
+              {isSeparated && separatedRef && separatedScaled ? (
+                /* SEPARATED PAIR MODE (Mirrored or Rotated 90°) */
+                <g>
+                  {/* Column headers */}
+                  <text
+                    x="152"
+                    y="24"
+                    textAnchor="middle"
+                    fontSize="12.5"
+                    fontWeight="700"
+                    fill="var(--svg-muted)"
+                  >
+                    Reference Triangle (k = 1.0×)
+                  </text>
+                  <text
+                    x="482"
+                    y="24"
+                    textAnchor="middle"
+                    fontSize="12.5"
+                    fontWeight="700"
+                    fill="var(--svg-accent)"
+                  >
+                    Scaled Triangle (k = {scale.toFixed(1)}×)
+                  </text>
 
-              {/* Ghost Reference Triangle (k = 1.0) */}
-              <polygon
-                points={`${ax},${ay} ${(ax + pgAdj).toFixed(1)},${ay} ${(ax + pgAdj).toFixed(1)},${(ay - pgOpp).toFixed(1)}`}
-                fill="none"
-                stroke="var(--svg-muted)"
-                strokeWidth="1.6"
-                strokeDasharray="6 4"
-                opacity="0.6"
-              />
+                  {/* Subtle center divider + similarity symbol */}
+                  <line
+                    x1="312"
+                    y1="44"
+                    x2="312"
+                    y2="316"
+                    stroke="var(--svg-grid)"
+                    strokeWidth="1.2"
+                    strokeDasharray="4 4"
+                  />
+                  <rect
+                    x="286"
+                    y="152"
+                    width="52"
+                    height="46"
+                    rx="10"
+                    fill="#F8FAFC"
+                    stroke="var(--svg-grid)"
+                    strokeWidth="1.2"
+                  />
+                  <text
+                    x="312"
+                    y="174"
+                    textAnchor="middle"
+                    fontSize="20"
+                    fontWeight="700"
+                    fill="var(--svg-ink)"
+                  >
+                    ∼
+                  </text>
+                  <text
+                    x="312"
+                    y="191"
+                    textAnchor="middle"
+                    fontSize="11.5"
+                    fontWeight="700"
+                    fill="var(--svg-accent)"
+                  >
+                    ×{scale.toFixed(1)}
+                  </text>
 
-              {/* Active Scaled Triangle */}
-              <polygon
-                points={`${ax},${ay} ${cx.toFixed(1)},${cy} ${bx.toFixed(1)},${by.toFixed(1)}`}
-                fill="var(--svg-accent-fill)"
-                stroke="var(--svg-ink)"
-                strokeWidth="2.6"
-                strokeLinejoin="round"
-              />
+                  {/* Left: Reference Triangle (k = 1.0) */}
+                  {renderColourCodedTriangle(
+                    separatedRef,
+                    {
+                      opp: `O₁=${baseOpp.toFixed(2)}`,
+                      adj: `A₁=${baseAdj.toFixed(2)}`,
+                      hyp: `H₁=5.00`,
+                    },
+                    true
+                  )}
 
-              {/* Right Angle Marker */}
-              <polyline
-                points={`${(cx - 13).toFixed(1)},${cy} ${(cx - 13).toFixed(1)},${cy - 13} ${cx.toFixed(1)},${cy - 13}`}
-                fill="none"
-                stroke="var(--svg-ink)"
-                strokeWidth="1.8"
-              />
+                  {/* Right: Scaled & Re-Oriented Triangle */}
+                  {renderColourCodedTriangle(
+                    separatedScaled,
+                    {
+                      opp: hiddenSide === 'opp' ? 'O = ?' : `O=${opp.toFixed(2)}`,
+                      adj: hiddenSide === 'adj' ? 'A = ?' : `A=${adj.toFixed(2)}`,
+                      hyp: hiddenSide === 'hyp' ? 'H = ?' : `H=${hyp.toFixed(2)}`,
+                    },
+                    false
+                  )}
+                </g>
+              ) : (
+                /* NESTED / INVERTED SHARED-VERTEX MODE */
+                nestedActive &&
+                nestedGhost && (
+                  <g>
+                    {/* Ghost Reference Triangle (k = 1.0) nested at shared vertex */}
+                    <polygon
+                      points={`${nestedGhost.A.x.toFixed(1)},${nestedGhost.A.y.toFixed(1)} ${nestedGhost.C.x.toFixed(1)},${nestedGhost.C.y.toFixed(1)} ${nestedGhost.B.x.toFixed(1)},${nestedGhost.B.y.toFixed(1)}`}
+                      fill="none"
+                      stroke="var(--svg-muted)"
+                      strokeWidth="1.7"
+                      strokeDasharray="6 4"
+                      opacity="0.65"
+                    />
 
-              {/* Reference Angle Arc */}
-              <path
-                d={`M ${ax} ${ay} L ${(ax + r).toFixed(1)} ${ay} A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 0 ${arcX2.toFixed(1)} ${arcY2.toFixed(1)} Z`}
-                fill="var(--svg-warm-fill)"
-              />
-              <path
-                d={`M ${(ax + r).toFixed(1)} ${ay} A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 0 ${arcX2.toFixed(1)} ${arcY2.toFixed(1)}`}
-                fill="none"
-                stroke="var(--svg-warm)"
-                strokeWidth="2.4"
-              />
-              <text
-                x={lx.toFixed(1)}
-                y={ly.toFixed(1)}
-                fontSize="14.5"
-                fontWeight="700"
-                fill="var(--svg-warm)"
-              >
-                {angle}°
-              </text>
+                    {/* Active Scaled Triangle */}
+                    {renderColourCodedTriangle(
+                      nestedActive,
+                      {
+                        opp: hiddenSide === 'opp' ? 'O = ?' : `O = ${opp.toFixed(2)} cm`,
+                        adj: hiddenSide === 'adj' ? 'A = ?' : `A = ${adj.toFixed(2)} cm`,
+                        hyp: hiddenSide === 'hyp' ? 'H = ?' : `H = ${hyp.toFixed(2)} cm`,
+                      },
+                      false
+                    )}
 
-              {/* Dynamic Metric Side Lengths */}
-              <text
-                x={((ax + cx) / 2).toFixed(1)}
-                y={ay + 24}
-                textAnchor="middle"
-                fontSize="14"
-                fontWeight="700"
-                fill="var(--svg-ink)"
-              >
-                adj = {adj.toFixed(2)} cm
-              </text>
-              <text
-                x={(cx + 10).toFixed(1)}
-                y={((cy + by) / 2 + 5).toFixed(1)}
-                fontSize="14"
-                fontWeight="700"
-                fill="var(--svg-accent)"
-              >
-                opp = {opp.toFixed(2)} cm
-              </text>
-              <text
-                x={(mx + nx * 28).toFixed(1)}
-                y={(my + ny * 20).toFixed(1)}
-                textAnchor="middle"
-                fontSize="14"
-                fontWeight="700"
-                fill="var(--svg-ink)"
-              >
-                hyp = {hyp.toFixed(2)} cm
-              </text>
-
-              <text x="484" y="26" textAnchor="end" fontSize="11.5" fill="var(--svg-muted)">
-                Dashed outline = base triangle (k = 1.0×)
-              </text>
+                    <text
+                      x="624"
+                      y="24"
+                      textAnchor="end"
+                      fontSize="12"
+                      fill="var(--svg-muted)"
+                    >
+                      Dashed nested outline = reference triangle (k = 1.0×: O₁={baseOpp.toFixed(2)}, A₁={baseAdj.toFixed(2)}, H₁=5.00 cm)
+                    </text>
+                  </g>
+                )
+              )}
             </svg>
           </div>
 
-          {/* Contextual Notice Prompt */}
-          <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3.5 text-sm text-slate-700 flex flex-wrap items-center justify-between gap-2">
-            <span>
-              <strong className="text-slate-900">Classroom Check:</strong>{' '}
-              {isScaled
-                ? `All three side lengths scaled by ${scale.toFixed(1)}×, yet every ratio for ${angle}° stayed locked.`
-                : `Slide Scale Factor (k) away from 1.0× to enlarge or shrink the triangle while holding θ = ${angle}° fixed.`}
+          {/* Interactive "Hide a Side" Mini-Challenge for Live Projection */}
+          <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="font-semibold text-slate-700">
+              Classroom Predict (Hide a Side on Scaled Triangle):
             </span>
-            <span className="font-mono-num text-xs font-semibold text-teal-800 whitespace-nowrap">
-              {isScaled ? `Scaled ${scale.toFixed(1)}× · Ratios Invariant` : 'Base Size (k = 1.0×)'}
-            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'none', label: 'Show All' },
+                  { id: 'opp', label: 'Hide O' },
+                  { id: 'adj', label: 'Hide A' },
+                  { id: 'hyp', label: 'Hide H' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setHiddenSide(item.id)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border font-semibold transition-colors whitespace-nowrap ${
+                    hiddenSide === item.id
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                  }`}
+                >
+                  {item.id === 'none' ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
         {/* Right Zone: Control & Ratio Readout Deck */}
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Angle Slider + Anchor Presets */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <label htmlFor="expAngle" className="text-sm font-semibold text-slate-900">
                 Reference Angle (<MathDisplay expr="\theta" />)
               </label>
-              <span className="font-mono-num text-sm font-bold text-teal-800 bg-teal-50 border border-teal-200/80 px-2.5 py-0.5 rounded-md">
+              <span className="font-mono-num text-sm font-bold text-amber-800 bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 rounded-md">
                 {angle}°
               </span>
             </div>
@@ -276,7 +775,7 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
               <label htmlFor="expScale" className="text-sm font-semibold text-slate-900">
                 Similarity Scale Factor (<MathDisplay expr="k" />)
               </label>
-              <span className="font-mono-num text-sm font-bold text-amber-800 bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 rounded-md">
+              <span className="font-mono-num text-sm font-bold text-teal-800 bg-teal-50 border border-teal-200/80 px-2.5 py-0.5 rounded-md">
                 {scale.toFixed(1)}×
               </span>
             </div>
@@ -301,51 +800,118 @@ export const RatioExplorerView: React.FC<RatioExplorerViewProps> = ({ onBack }) 
 
           {/* Live Constant Ratio Readouts */}
           <div className="space-y-2.5 pt-4 border-t border-slate-100">
-            <div className="text-xs font-semibold text-slate-500">
-              Constant Ratios for {angle}° (Opposite / Adjacent / Hypotenuse)
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+              <span>
+                {useTrigNames
+                  ? `Primary Trig Ratios for ${angle}°`
+                  : `Similar Triangle Ratios for ${angle}°`}
+              </span>
+              <span className="font-mono-num text-teal-700">
+                {isScaled ? `k = ${scale.toFixed(1)}×` : 'Base k = 1.0×'}
+              </span>
             </div>
 
-            <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-slate-50 border border-slate-200">
+            {/* O / H */}
+            <button
+              type="button"
+              onClick={() => setRatioFocus(ratioFocus === 'sin' ? 'all' : 'sin')}
+              className={`w-full text-left flex items-center justify-between gap-3 px-4 py-3 rounded-xl border transition-all ${
+                ratioFocus === 'sin'
+                  ? 'bg-rose-50/50 border-rose-400 ring-1 ring-rose-300'
+                  : ratioFocus !== 'all'
+                    ? 'bg-slate-50/50 border-slate-200 opacity-50 hover:opacity-85'
+                    : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+              }`}
+            >
               <div>
-                <div className="text-sm font-semibold text-slate-900">
-                  <MathDisplay expr={`\\sin(${angle}^\\circ) = \\dfrac{\\text{opp}}{\\text{hyp}}`} />
+                <div className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+                  {useTrigNames ? <MathDisplay expr={`\\sin(${angle}^\\circ)`} /> : <span>Ratio 1:</span>}
+                  <span>=</span>
+                  <span className="text-rose-600 font-bold">O</span>
+                  <span>/</span>
+                  <span className="text-indigo-600 font-bold">H</span>
                 </div>
                 <div className="font-mono-num text-xs text-slate-500 mt-0.5">
-                  {opp.toFixed(2)} cm ÷ {hyp.toFixed(2)} cm
+                  {hiddenSide === 'opp' ? '?' : opp.toFixed(2)} ÷{' '}
+                  {hiddenSide === 'hyp' ? '?' : hyp.toFixed(2)}
+                  {!useTrigNames && (
+                    <span className="text-slate-400"> = {baseOpp.toFixed(2)} ÷ 5.00</span>
+                  )}
                 </div>
               </div>
-              <div className="font-mono-num text-xl font-bold text-teal-800">
+              <div className="font-mono-num text-xl font-bold text-slate-900">
                 {sinVal.toFixed(3)}
               </div>
-            </div>
+            </button>
 
-            <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-slate-50 border border-slate-200">
+            {/* A / H */}
+            <button
+              type="button"
+              onClick={() => setRatioFocus(ratioFocus === 'cos' ? 'all' : 'cos')}
+              className={`w-full text-left flex items-center justify-between gap-3 px-4 py-3 rounded-xl border transition-all ${
+                ratioFocus === 'cos'
+                  ? 'bg-teal-50/60 border-teal-500 ring-1 ring-teal-300'
+                  : ratioFocus !== 'all'
+                    ? 'bg-slate-50/50 border-slate-200 opacity-50 hover:opacity-85'
+                    : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+              }`}
+            >
               <div>
-                <div className="text-sm font-semibold text-slate-900">
-                  <MathDisplay expr={`\\cos(${angle}^\\circ) = \\dfrac{\\text{adj}}{\\text{hyp}}`} />
+                <div className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+                  {useTrigNames ? <MathDisplay expr={`\\cos(${angle}^\\circ)`} /> : <span>Ratio 2:</span>}
+                  <span>=</span>
+                  <span className="text-teal-700 font-bold">A</span>
+                  <span>/</span>
+                  <span className="text-indigo-600 font-bold">H</span>
                 </div>
                 <div className="font-mono-num text-xs text-slate-500 mt-0.5">
-                  {adj.toFixed(2)} cm ÷ {hyp.toFixed(2)} cm
+                  {hiddenSide === 'adj' ? '?' : adj.toFixed(2)} ÷{' '}
+                  {hiddenSide === 'hyp' ? '?' : hyp.toFixed(2)}
+                  {!useTrigNames && (
+                    <span className="text-slate-400"> = {baseAdj.toFixed(2)} ÷ 5.00</span>
+                  )}
                 </div>
               </div>
-              <div className="font-mono-num text-xl font-bold text-teal-800">
+              <div className="font-mono-num text-xl font-bold text-slate-900">
                 {cosVal.toFixed(3)}
               </div>
-            </div>
+            </button>
 
-            <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-slate-50 border border-slate-200">
+            {/* O / A */}
+            <button
+              type="button"
+              onClick={() => setRatioFocus(ratioFocus === 'tan' ? 'all' : 'tan')}
+              className={`w-full text-left flex items-center justify-between gap-3 px-4 py-3 rounded-xl border transition-all ${
+                ratioFocus === 'tan'
+                  ? 'bg-amber-50/60 border-amber-400 ring-1 ring-amber-300'
+                  : ratioFocus !== 'all'
+                    ? 'bg-slate-50/50 border-slate-200 opacity-50 hover:opacity-85'
+                    : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+              }`}
+            >
               <div>
-                <div className="text-sm font-semibold text-slate-900">
-                  <MathDisplay expr={`\\tan(${angle}^\\circ) = \\dfrac{\\text{opp}}{\\text{adj}}`} />
+                <div className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+                  {useTrigNames ? <MathDisplay expr={`\\tan(${angle}^\\circ)`} /> : <span>Ratio 3:</span>}
+                  <span>=</span>
+                  <span className="text-rose-600 font-bold">O</span>
+                  <span>/</span>
+                  <span className="text-teal-700 font-bold">A</span>
                 </div>
                 <div className="font-mono-num text-xs text-slate-500 mt-0.5">
-                  {opp.toFixed(2)} cm ÷ {adj.toFixed(2)} cm
+                  {hiddenSide === 'opp' ? '?' : opp.toFixed(2)} ÷{' '}
+                  {hiddenSide === 'adj' ? '?' : adj.toFixed(2)}
+                  {!useTrigNames && (
+                    <span className="text-slate-400">
+                      {' '}
+                      = {baseOpp.toFixed(2)} ÷ {baseAdj.toFixed(2)}
+                    </span>
+                  )}
                 </div>
               </div>
-              <div className="font-mono-num text-xl font-bold text-teal-800">
+              <div className="font-mono-num text-xl font-bold text-slate-900">
                 {tanVal.toFixed(3)}
               </div>
-            </div>
+            </button>
           </div>
         </div>
       </div>

@@ -8,6 +8,7 @@ import {
   Layers,
   MessageSquare,
   Moon,
+  RefreshCw,
   Sun,
   X,
 } from 'lucide-react';
@@ -18,9 +19,10 @@ import { GeometryDiagram } from './GeometryDiagram';
 interface PresentModeProps {
   str: ProblemString;
   onExit: (completed?: boolean) => void;
+  onRegenerate?: () => void;
 }
 
-export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit }) => {
+export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit, onRegenerate }) => {
   const [step, setStep] = useState(0);
   const [accumulate, setAccumulate] = useState(true);
   const [revealAnswer, setRevealAnswer] = useState(false);
@@ -116,6 +118,26 @@ export const PresentMode: React.FC<PresentModeProps> = ({ str, onExit }) => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {!str.isCustom && onRegenerate && (
+            <button
+              type="button"
+              onClick={() => {
+                onRegenerate();
+                setStep(0);
+                setRevealAnswer(false);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+                darkBoard
+                  ? 'border-teal-500/50 bg-teal-900/40 text-teal-200 hover:bg-teal-900/70'
+                  : 'border-teal-600/40 bg-teal-50 text-teal-900 hover:bg-teal-100'
+              }`}
+              title="Generate fresh numbers for a new round"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              New Numbers
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setAccumulate((v) => !v)}

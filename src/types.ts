@@ -1,6 +1,14 @@
 export type CategoryId = 'algebra' | 'similar' | 'trig' | 'solving';
 
-export type ViewName = 'library' | 'detail' | 'explorer' | 'saved';
+export type ViewName = 'library' | 'detail' | 'explorer' | 'practice' | 'saved';
+
+export type TrigRatioType = 'sin' | 'cos' | 'tan';
+
+export type RatioFocus = 'all' | TrigRatioType;
+
+export type TriangleOrientation = 'standard' | 'mirrored' | 'rotated90' | 'inverted';
+
+export type UnknownTarget = 'numerator' | 'denominator' | 'angle';
 
 export interface RightTriangleDiagram {
   type: 'rightTriangle';
@@ -11,6 +19,9 @@ export interface RightTriangleDiagram {
   hyp?: string;
   visualRatio?: number;
   highlight?: 'opp' | 'adj' | 'hyp';
+  orientation?: TriangleOrientation;
+  colorCodeSides?: boolean;
+  focusRatio?: RatioFocus;
 }
 
 export interface NestedTrianglesDiagram {
@@ -75,5 +86,6 @@ export interface ProblemString {
   closureQuestion?: string;
   nextId?: string;
   isCustom?: boolean;
+  variantNumber?: number;
   problems: ProblemStep[];
 }

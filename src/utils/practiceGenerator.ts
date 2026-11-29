@@ -1,0 +1,467 @@
+import {
+  RightTriangleDiagram,
+  TriangleOrientation,
+  TrigRatioType,
+  UnknownTarget,
+} from '../types';
+
+export type PracticeMode = 'similar' | 'trig';
+export type AnglePool = 'friendly' | 'any';
+
+export interface PracticeConfig {
+  mode: PracticeMode;
+  ratioFilter: 'mixed' | TrigRatioType;
+  unknownFilter: 'mixed' | UnknownTarget;
+  anglePool: AnglePool;
+  orientation: TriangleOrientation | 'random';
+}
+
+export interface ReferenceBankEntry {
+  angle: number;
+  opp: number;
+  adj: number;
+  hyp: number;
+}
+
+export interface PracticeProblem {
+  id: string;
+  mode: PracticeMode;
+  ratio: TrigRatioType;
+  unknown: UnknownTarget;
+  angleDeg: number;
+  knownSideValue: number;
+  knownSide2Value?: number; // used when unknown === 'angle'
+  exactAnswer: number;
+  unit: string;
+  orientation: TriangleOrientation;
+  /** LaTeX equation presented to the student (in trig mode, or proportion prompt in similar mode) */
+  equationLatex: string;
+  /** Plain-language prompt */
+  prompt: string;
+  /** Target triangle diagram for the student */
+  diagram: RightTriangleDiagram;
+  /** Reference similar right triangle (for Similar Triangles exploration & conceptual bridge) */
+  referenceTriangle: {
+    angleDeg: number;
+    opp: number;
+    adj: number;
+    hyp: number;
+    diagram: RightTriangleDiagram;
+  };
+  /** When unknown === 'angle' in Similar Triangles mode, students match against a mini bank of 4 reference triangles */
+  referenceBank?: ReferenceBankEntry[];
+  /** Step-by-step scaffolding */
+  steps: { label: string; latex: string; note?: string }[];
+  /** Common wrong value (e.g. multiplying instead of dividing when x is in denominator) for diagnostic feedback */
+  commonTrapValue?: number;
+  commonTrapMessage?: string;
+}
+
+const FRIENDLY_ANGLES = [30, 37, 45, 53, 60];
+const ORIENTATIONS: TriangleOrientation[] = ['standard', 'mirrored', 'rotated90', 'inverted'];
+const RATIOS: TrigRatioType[] = ['sin', 'cos', 'tan'];
+const UNKNOWNS: UnknownTarget[] = ['numerator', 'denominator', 'angle'];
+
+function randInt(min: number, max: number): number {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function pick<T>(arr: T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function roundTo(n: number, decimals: number): number {
+  const f = Math.pow(10, decimals);
+  return Math.round(n * f) / f;
+}
+
+function ratioValue(ratio: TrigRatioType, deg: number): number {
+  const rad = (deg * Math.PI) / 180;
+  if (ratio === 'sin') return Math.sin(rad);
+  if (ratio === 'cos') return Math.cos(rad);
+  return Math.tan(rad);
+}
+
+function ratioNameFull(ratio: TrigRatioType): string {
+  if (ratio === 'sin') return '\\sin';
+  if (ratio === 'cos') return '\\cos';
+  return '\\tan';
+}
+
+function sidePairLabels(ratio: TrigRatioType): { num: 'O' | 'A'; den: 'H' | 'A'; numWord: string; denWord: string } {
+  if (ratio === 'sin') return { num: 'O', den: 'H', numWord: 'Opposite (O)', denWord: 'Hypotenuse (H)' };
+  if (ratio === 'cos') return { num: 'A', den: 'H', numWord: 'Adjacent (A)', denWord: 'Hypotenuse (H)' };
+  return { num: 'O', den: 'A', numWord: 'Opposite (O)', denWord: 'Adjacent (A)' };
+}
+
+/**
+ * Builds clean reference triangle dimensions for a given angle.
+ * Uses classic triples / clean unit-10 triangles so students in Similar Triangles mode
+ * can reason cleanly without trig functions.
+ */
+function buildReferenceSides(angleDeg: number): { opp: number; adj: number; hyp: number } {
+  if (angleDeg === 30) return { opp: 5, adj: 8.66, hyp: 10 };
+  if (angleDeg === 37) return { opp: 3, adj: 4, hyp: 5 };
+  if (angleDeg === 45) return { opp: 1, adj: 1, hyp: 1.41 };
+  if (angleDeg === 53) return { opp: 4, adj: 3, hyp: 5 };
+  if (angleDeg === 60) return { opp: 8.66, adj: 5, hyp: 10 };
+
+  const rad = (angleDeg * Math.PI) / 180;
+  return {
+    opp: roundTo(10 * Math.sin(rad), 2),
+    adj: roundTo(10 * Math.cos(rad), 2),
+    hyp: 10,
+  };
+}
+
+export function generatePracticeProblem(config: PracticeConfig): PracticeProblem {
+  const ratio: TrigRatioType =
+    config.ratioFilter === 'mixed' ? pick(RATIOS) : config.ratioFilter;
+  const unknown: UnknownTarget =
+    config.unknownFilter === 'mixed' ? pick(UNKNOWNS) : config.unknownFilter;
+  const orientation: TriangleOrientation =
+    config.orientation === 'random' ? pick(ORIENTATIONS) : config.orientation;
+
+  const angleDeg =
+    config.anglePool === 'friendly'
+      ? pick(FRIENDLY_ANGLES)
+      : randInt(18, 72);
+
+  const refSides = buildReferenceSides(angleDeg);
+  const rad = (angleDeg * Math.PI) / 180;
+  const visualRatio = Math.min(Math.max(Math.tan(rad), 0.45), 1.35);
+
+  const rVal = ratioValue(ratio, angleDeg);
+  const pair = sidePairLabels(ratio);
+  const trigFn = ratioNameFull(ratio);
+
+  // Choose clean known numbers (including small numbers like 1, 2, 5, 8, 12 matching teacher examples 1/x = sin 30, x/2 = sin 48)
+  const smallAndMedium = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 14, 15, 16, 18, 20];
+  const refNum = pair.num === 'O' ? refSides.opp : refSides.adj;
+  const refDen = pair.den === 'H' ? refSides.hyp : refSides.adj;
+
+  // Reference triangle diagram
+  const refDiagram: RightTriangleDiagram = {
+    type: 'rightTriangle',
+    angle: `${angleDeg}°`,
+    opp: `${refSides.opp} cm`,
+    adj: `${refSides.adj} cm`,
+    hyp: `${refSides.hyp} cm`,
+    visualRatio,
+    orientation: 'standard',
+    colorCodeSides: true,
+    focusRatio: ratio,
+  };
+
+  if (unknown === 'numerator') {
+    // Form: x / knownDen = sin(theta)   (e.g. x/2 = sin 48°)
+    const knownDen =
+      config.mode === 'similar' && config.anglePool === 'friendly'
+        ? roundTo(refDen * pick([2, 3, 4, 5, 2.5]), 1)
+        : pick(smallAndMedium);
+
+    const exact = knownDen * (config.mode === 'similar' ? refNum / refDen : rVal);
+    const rounded = roundTo(exact, 2);
+    const trapVal = roundTo(knownDen / rVal, 2);
+
+    const diagram: RightTriangleDiagram = {
+      type: 'rightTriangle',
+      angle: `${angleDeg}°`,
+      opp: pair.num === 'O' ? 'x' : undefined,
+      adj: pair.num === 'A' ? 'x' : pair.den === 'A' ? `${knownDen} cm` : undefined,
+      hyp: pair.den === 'H' ? `${knownDen} cm` : undefined,
+      visualRatio,
+      orientation,
+      colorCodeSides: true,
+      focusRatio: ratio,
+    };
+
+    const equationLatex =
+      config.mode === 'trig'
+        ? `\\dfrac{x}{${knownDen}} = ${trigFn}(${angleDeg}^\\circ)`
+        : `\\dfrac{x}{${knownDen}} = \\dfrac{${refNum}}{${refDen}}`;
+
+    const prompt =
+      config.mode === 'trig'
+        ? `Solve for $x$ (round to 2 decimal places if needed):`
+        : `These two right triangles are similar (both have a $${angleDeg}^\\circ$ angle). Use the reference triangle to find $x$ (no trig buttons needed!):`;
+
+    const steps =
+      config.mode === 'trig'
+        ? [
+            {
+              label: 'Identify sides relative to angle',
+              latex: `\\dfrac{\\text{${pair.num}}}{\\text{${pair.den}}} = \\dfrac{x}{${knownDen}} = ${trigFn}(${angleDeg}^\\circ)`,
+              note: `${pair.numWord} is unknown ($x$); ${pair.denWord} is $${knownDen}\\text{ cm}$.`,
+            },
+            {
+              label: 'Connect to similar unit ratio',
+              latex: `${trigFn}(${angleDeg}^\\circ) \\approx ${rVal.toFixed(4)}`,
+              note: `In every $${angleDeg}^\\circ$ right triangle, $\\text{${pair.num}} / \\text{${pair.den}} \\approx ${rVal.toFixed(4)}$.`,
+            },
+            {
+              label: 'Multiply both sides by the denominator',
+              latex: `x = ${knownDen} \\times ${trigFn}(${angleDeg}^\\circ) \\approx ${rounded}\\text{ cm}`,
+            },
+          ]
+        : [
+            {
+              label: 'Match corresponding sides (O, A, H)',
+              latex: `\\dfrac{\\text{${pair.num}}}{\\text{${pair.den}}} = \\dfrac{x}{${knownDen}} = \\dfrac{${refNum}}{${refDen}}`,
+              note: `Compare ${pair.numWord} over ${pair.denWord} in both similar triangles.`,
+            },
+            {
+              label: 'Find the scale factor (or constant ratio)',
+              latex: `k = \\dfrac{${knownDen}}{${refDen}} = ${roundTo(knownDen / refDen, 3)}`,
+              note: `The target triangle is $${roundTo(knownDen / refDen, 2)}\\times$ as large as the reference triangle.`,
+            },
+            {
+              label: 'Scale the corresponding side',
+              latex: `x = ${refNum} \\times ${roundTo(knownDen / refDen, 3)} = ${rounded}\\text{ cm}`,
+            },
+          ];
+
+    return {
+      id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      mode: config.mode,
+      ratio,
+      unknown,
+      angleDeg,
+      knownSideValue: knownDen,
+      exactAnswer: rounded,
+      unit: 'cm',
+      orientation,
+      equationLatex,
+      prompt,
+      diagram,
+      referenceTriangle: { angleDeg, ...refSides, diagram: refDiagram },
+      steps,
+      commonTrapValue: trapVal,
+      commonTrapMessage: `Careful — it looks like you divided instead of multiplying! Since x is in the numerator (x / ${knownDen}), multiply both sides by ${knownDen}.`,
+    };
+  }
+
+  if (unknown === 'denominator') {
+    // Form: knownNum / x = sin(theta)   (e.g. 1/x = sin 30°)
+    const knownNum =
+      config.mode === 'similar' && config.anglePool === 'friendly'
+        ? roundTo(refNum * pick([2, 3, 4, 5, 1.5]), 1)
+        : pick(smallAndMedium);
+
+    const exact = knownNum / (config.mode === 'similar' ? refNum / refDen : rVal);
+    const rounded = roundTo(exact, 2);
+    const trapVal = roundTo(knownNum * rVal, 2);
+
+    const diagram: RightTriangleDiagram = {
+      type: 'rightTriangle',
+      angle: `${angleDeg}°`,
+      opp: pair.num === 'O' ? `${knownNum} cm` : undefined,
+      adj: pair.num === 'A' ? `${knownNum} cm` : pair.den === 'A' ? 'x' : undefined,
+      hyp: pair.den === 'H' ? 'x' : undefined,
+      visualRatio,
+      orientation,
+      colorCodeSides: true,
+      focusRatio: ratio,
+    };
+
+    const equationLatex =
+      config.mode === 'trig'
+        ? `\\dfrac{${knownNum}}{x} = ${trigFn}(${angleDeg}^\\circ)`
+        : `\\dfrac{${knownNum}}{x} = \\dfrac{${refNum}}{${refDen}}`;
+
+    const prompt =
+      config.mode === 'trig'
+        ? `Solve for $x$ (notice $x$ is in the denominator — round to 2 decimal places if needed):`
+        : `These two right triangles are similar (both have a $${angleDeg}^\\circ$ angle). Find $x$ using the reference triangle:`;
+
+    const steps =
+      config.mode === 'trig'
+        ? [
+            {
+              label: 'Write the ratio equation',
+              latex: `\\dfrac{\\text{${pair.num}}}{\\text{${pair.den}}} = \\dfrac{${knownNum}}{x} = ${trigFn}(${angleDeg}^\\circ)`,
+              note: `${pair.numWord} is $${knownNum}\\text{ cm}$; ${pair.denWord} is unknown ($x$).`,
+            },
+            {
+              label: 'Multiply both sides by x, then divide by the ratio',
+              latex: `${knownNum} = x \\cdot ${trigFn}(${angleDeg}^\\circ) \\;\\Rightarrow\\; x = \\dfrac{${knownNum}}{${trigFn}(${angleDeg}^\\circ)}`,
+              note:
+                pair.den === 'H'
+                  ? `Sanity check: $x$ is the Hypotenuse, so $x$ MUST be longer than $${knownNum}\\text{ cm}$!`
+                  : `Dividing by $${rVal.toFixed(4)}$ isolates $x$.`,
+            },
+            {
+              label: 'Compute the final length',
+              latex: `x = \\dfrac{${knownNum}}{${rVal.toFixed(4)}} \\approx ${rounded}\\text{ cm}`,
+            },
+          ]
+        : [
+            {
+              label: 'Set up the similar-triangle proportion',
+              latex: `\\dfrac{${knownNum}}{x} = \\dfrac{${refNum}}{${refDen}}`,
+              note: `Match ${pair.numWord} to ${pair.numWord} and ${pair.denWord} to ${pair.denWord}.`,
+            },
+            {
+              label: 'Find the scale factor between matching sides',
+              latex: `k = \\dfrac{${knownNum}}{${refNum}} = ${roundTo(knownNum / refNum, 3)}`,
+              note: `The target triangle is $${roundTo(knownNum / refNum, 2)}\\times$ as large as the reference triangle.`,
+            },
+            {
+              label: 'Multiply the matching reference side by k',
+              latex: `x = ${refDen} \\times ${roundTo(knownNum / refNum, 3)} = ${rounded}\\text{ cm}`,
+            },
+          ];
+
+    return {
+      id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      mode: config.mode,
+      ratio,
+      unknown,
+      angleDeg,
+      knownSideValue: knownNum,
+      exactAnswer: rounded,
+      unit: 'cm',
+      orientation,
+      equationLatex,
+      prompt,
+      diagram,
+      referenceTriangle: { angleDeg, ...refSides, diagram: refDiagram },
+      steps,
+      commonTrapValue: trapVal,
+      commonTrapMessage: `Watch out — you multiplied ${knownNum} × ${rVal.toFixed(3)}! Because x is in the denominator (${knownNum}/x), divide instead: x = ${knownNum} ÷ ${rVal.toFixed(3)}.`,
+    };
+  }
+
+  // unknown === 'angle'
+  const scaleFactor = pick([2, 3, 4, 5]);
+  const scaledNum = roundTo(refNum * scaleFactor, 2);
+  const scaledDen = roundTo(refDen * scaleFactor, 2);
+
+  // Build a bank of 4 distinct reference triangles for Similar Triangles mode (angle discovery without inverse trig!)
+  const bankAngles = Array.from(
+    new Set([
+      angleDeg,
+      ...(config.anglePool === 'friendly'
+        ? FRIENDLY_ANGLES
+        : [
+            Math.max(15, angleDeg - 14),
+            Math.min(75, angleDeg + 12),
+            angleDeg > 45 ? 25 : 62,
+          ]),
+    ])
+  )
+    .slice(0, 4)
+    .sort((a, b) => a - b);
+
+  const referenceBank: ReferenceBankEntry[] = bankAngles.map((deg) => ({
+    angle: deg,
+    ...buildReferenceSides(deg),
+  }));
+
+  const diagram: RightTriangleDiagram = {
+    type: 'rightTriangle',
+    angle: 'θ',
+    opp: pair.num === 'O' ? `${scaledNum} cm` : undefined,
+    adj:
+      pair.num === 'A'
+        ? `${scaledNum} cm`
+        : pair.den === 'A'
+          ? `${scaledDen} cm`
+          : undefined,
+    hyp: pair.den === 'H' ? `${scaledDen} cm` : undefined,
+    visualRatio,
+    orientation,
+    colorCodeSides: true,
+    focusRatio: ratio,
+  };
+
+  const ratioDecimal = roundTo(scaledNum / scaledDen, 3);
+  const exactAngle =
+    ratio === 'sin'
+      ? roundTo((Math.asin(Math.min(1, scaledNum / scaledDen)) * 180) / Math.PI, 1)
+      : ratio === 'cos'
+        ? roundTo((Math.acos(Math.min(1, scaledNum / scaledDen)) * 180) / Math.PI, 1)
+        : roundTo((Math.atan(scaledNum / scaledDen) * 180) / Math.PI, 1);
+
+  const equationLatex =
+    config.mode === 'trig'
+      ? `${trigFn}(\\theta) = \\dfrac{${scaledNum}}{${scaledDen}}`
+      : `\\dfrac{\\text{${pair.num}}}{\\text{${pair.den}}} = \\dfrac{${scaledNum}}{${scaledDen}} \\;\\Rightarrow\\; \\theta = \\;?`;
+
+  const prompt =
+    config.mode === 'trig'
+      ? `Find the measure of angle $\\theta$ (round to the nearest degree):`
+      : `Compute the ratio $\\text{${pair.num}} / \\text{${pair.den}}$ and match it to the Reference Similar Triangle Table below to discover angle $\\theta$ (no inverse trig needed!):`;
+
+  const steps =
+    config.mode === 'trig'
+      ? [
+          {
+            label: 'Identify the two given sides',
+            latex: `${trigFn}(\\theta) = \\dfrac{\\text{${pair.num}}}{\\text{${pair.den}}} = \\dfrac{${scaledNum}}{${scaledDen}} \\approx ${ratioDecimal}`,
+            note: `${pair.numWord} = $${scaledNum}\\text{ cm}$ and ${pair.denWord} = $${scaledDen}\\text{ cm}$.`,
+          },
+          {
+            label: 'Use the inverse trig ratio to recover the angle',
+            latex: `\\theta = ${trigFn}^{-1}\\!\\left(\\dfrac{${scaledNum}}{${scaledDen}}\\right) \\approx ${exactAngle}^\\circ`,
+            note: `Rounded to the nearest degree: $${Math.round(exactAngle)}^\\circ$.`,
+          },
+        ]
+      : [
+          {
+            label: 'Compute the side ratio inside the triangle',
+            latex: `\\dfrac{\\text{${pair.num}}}{\\text{${pair.den}}} = \\dfrac{${scaledNum}}{${scaledDen}} \\approx ${ratioDecimal}`,
+            note: `Notice this simplifies directly to $\\frac{${refNum}}{${refDen}}$ (scale factor $k = ${scaleFactor}$).`,
+          },
+          {
+            label: 'Match to the Reference Similar Triangle Bank',
+            latex: `\\text{Reference } ${angleDeg}^\\circ \\text{ triangle has } \\dfrac{${refNum}}{${refDen}} \\approx ${roundTo(refNum / refDen, 3)}`,
+            note: `Because the side ratio matches, the triangles are similar, so $\\theta = ${angleDeg}^\\circ$!`,
+          },
+        ];
+
+  return {
+    id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    mode: config.mode,
+    ratio,
+    unknown,
+    angleDeg,
+    knownSideValue: scaledNum,
+    knownSide2Value: scaledDen,
+    exactAnswer: Math.round(exactAngle),
+    unit: '°',
+    orientation,
+    equationLatex,
+    prompt,
+    diagram,
+    referenceTriangle: { angleDeg, ...refSides, diagram: refDiagram },
+    referenceBank,
+    steps,
+    commonTrapValue: 90 - Math.round(exactAngle),
+    commonTrapMessage: `Close! ${90 - Math.round(exactAngle)}° is the OTHER acute angle in the triangle. Double-check which side is Opposite (O) and Adjacent (A) to θ.`,
+  };
+}
+
+export function generatePracticeSet(config: PracticeConfig, count: number): PracticeProblem[] {
+  const list: PracticeProblem[] = [];
+  for (let i = 0; i < count; i++) {
+    list.push(generatePracticeProblem(config));
+  }
+  return list;
+}
+
+export function exportPracticeSetToLatex(problems: PracticeProblem[], title: string): string {
+  const lines: string[] = [
+    `% ${title}`,
+    `\\section*{${title}}`,
+    '\\begin{enumerate}',
+  ];
+
+  problems.forEach((p) => {
+    lines.push(`  \\item ${p.prompt} \\[ ${p.equationLatex} \\]`);
+    lines.push(`  % Answer: ${p.exactAnswer}${p.unit === '°' ? '^\\circ' : ' \\text{ cm}'}`);
+  });
+
+  lines.push('\\end{enumerate}');
+  return lines.join('\n');
+}

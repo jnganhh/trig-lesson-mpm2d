@@ -7,9 +7,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { CategoryId, ProblemString, ViewName } from './types';
 import { DEFAULT_STRINGS } from './data/problemStrings';
+import { generateStringVariant } from './utils/stringGenerator';
 import { LibraryView, StringCard } from './components/LibraryView';
 import { DetailView } from './components/DetailView';
 import { RatioExplorerView } from './components/RatioExplorerView';
+import { PracticeView } from './components/PracticeView';
 import { PresentMode } from './components/PresentMode';
 import { GuideModal } from './components/GuideModal';
 import { CustomStringModal } from './components/CustomStringModal';
@@ -41,8 +43,11 @@ export default function App() {
   const [customStrings, setCustomStrings] = useState<ProblemString[]>(() =>
     loadStorage<ProblemString[]>(STORAGE_CUSTOM, [])
   );
+  // Holds dynamically regenerated variants of built-in strings keyed by string ID
+  const [generatedVariants, setGeneratedVariants] = useState<Record<string, ProblemString>>({});
 
   const [presentOpen, setPresentOpen] = useState(false);
+  const [presentingOverride, setPresentingOverride] = useState<ProblemString | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -73,10 +78,10 @@ export default function App() {
     }
   }, [customStrings]);
 
-  const allStrings = useMemo(
-    () => [...customStrings, ...DEFAULT_STRINGS],
-    [customStrings]
-  );
+  const allStrings = useMemo(() => {
+    const resolvedDefaults = DEFAULT_STRINGS.map((base) => generatedVariants[base.id] ?? base);
+    return [...customStrings, ...resolvedDefaults];
+  }, [customStrings, generatedVariants]);
 
   const filteredStrings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -132,6 +137,32 @@ export default function App() {
     });
   };
 
+  const handleGenerateVariant = useCallback(
+    (stringId: string) => {
+      const base = DEFAULT_STRINGS.find((s) => s.id === stringId);
+      if (!base) return;
+      setGeneratedVariants((prev) => {
+        const currentNum = prev[stringId]?.variantNumber ?? 0;
+        const fresh = generateStringVariant(base, currentNum);
+        return { ...prev, [stringId]: fresh };
+      });
+      showToast('Generated a fresh set of numbers for this string');
+    },
+    [showToast]
+  );
+
+  const handleResetVariant = useCallback(
+    (stringId: string) => {
+      setGeneratedVariants((prev) => {
+        const next = { ...prev };
+        delete next[stringId];
+        return next;
+      });
+      showToast('Restored original problem string');
+    },
+    [showToast]
+  );
+
   const handleSaveCustomString = (newStr: ProblemString) => {
     setCustomStrings((prev) => [newStr, ...prev]);
     setCustomOpen(false);
@@ -167,7 +198,7 @@ export default function App() {
             RatioStrings
           </button>
 
-          {/* Zone 2: 4 Clean Single-Line Navigation Links */}
+          {/* Zone 2: 5 Clean Single-Line Navigation Links */}
           <nav
             aria-label="Primary navigation"
             className="hidden md:flex items-center gap-7 overflow-x-auto"
@@ -185,6 +216,13 @@ export default function App() {
               className={navLinkClass(view === 'explorer')}
             >
               Ratio Explorer
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTo('practice')}
+              className={navLinkClass(view === 'practice')}
+            >
+              Practice Lab
             </button>
             <button
               type="button"
@@ -236,7 +274,16 @@ export default function App() {
               view === 'explorer' ? 'text-teal-700' : 'text-slate-600'
             }`}
           >
-            Ratio Explorer
+            Explorer
+          </button>
+          <button
+            type="button"
+            onClick={() => navigateTo('practice')}
+            className={`text-xs font-semibold whitespace-nowrap ${
+              view === 'practice' ? 'text-teal-700' : 'text-slate-600'
+            }`}
+          >
+            Practice
           </button>
           <button
             type="button"
@@ -290,9 +337,27 @@ export default function App() {
             onToggleAnswers={setShowAnswers}
             onToggleMoves={setShowMoves}
             onBack={() => navigateTo('library')}
-            onPresent={() => setPresentOpen(true)}
+            onPresent={() => {
+              setPresentingOverride(null);
+              setPresentOpen(true);
+            }}
+            onPresentCustomSet={(tempStr) => {
+              setPresentingOverride(tempStr);
+              setPresentOpen(true);
+            }}
+            onSaveGeneratedString={handleSaveCustomString}
             onToggleBookmark={() => toggleBookmark(activeString.id)}
             onOpenNext={(id) => navigateTo('detail', id)}
+            onGenerateNew={
+              !activeString.isCustom
+                ? () => handleGenerateVariant(activeString.id)
+                : undefined
+            }
+            onResetOriginal={
+              activeString.variantNumber
+                ? () => handleResetVariant(activeString.id)
+                : undefined
+            }
             onDeleteCustom={
               activeString.isCustom
                 ? () => handleDeleteCustomString(activeString.id)
@@ -305,6 +370,8 @@ export default function App() {
         {view === 'explorer' && (
           <RatioExplorerView onBack={() => navigateTo('library')} />
         )}
+
+        {view === 'practice' && <PracticeView onNotify={showToast} />}
 
         {view === 'saved' && (
           <section className="space-y-6">
@@ -373,11 +440,17 @@ export default function App() {
       </footer>
 
       {/* Classroom Present Mode Overlay */}
-      {presentOpen && activeString && (
+      {presentOpen && (presentingOverride || activeString) && (
         <PresentMode
-          str={activeString}
+          str={presentingOverride || activeString!}
+          onRegenerate={
+            !presentingOverride && activeString && !activeString.isCustom
+              ? () => handleGenerateVariant(activeString.id)
+              : undefined
+          }
           onExit={(completed) => {
             setPresentOpen(false);
+            setPresentingOverride(null);
             if (completed) {
               showToast('Problem string complete!');
             }

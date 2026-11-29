@@ -9,6 +9,10 @@
   --svg-warm: #d97706;
   --svg-warm-fill: rgba(217, 119, 6, 0.14);
   --svg-grid: #cbd5e1;
+  --side-opp: #e11d48;
+  --side-adj: #0d9488;
+  --side-hyp: #4f46e5;
+  --side-dim: #94a3b8;
 }
 
 .present-dark {
@@ -19,6 +23,10 @@
   --svg-warm: #fbbf24;
   --svg-warm-fill: rgba(251, 191, 36, 0.18);
   --svg-grid: #334155;
+  --side-opp: #fb7185;
+  --side-adj: #2dd4bf;
+  --side-hyp: #818cf8;
+  --side-dim: #475569;
 }
 
 @layer base {
