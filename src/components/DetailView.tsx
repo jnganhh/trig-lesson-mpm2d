@@ -7,17 +7,22 @@ import {
   Check,
   Code2,
   Copy,
-  Loader2,
   Play,
   Printer,
   RefreshCw,
   RotateCcw,
-  Sparkles,
+  SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react';
-import { ProblemStep, ProblemString } from '../types';
+import { ProblemString } from '../types';
 import { getCategoryMeta } from '../data/problemStrings';
+import {
+  AnglePool,
+  GeneratedFollowUpSet,
+  generateStringFollowUpProblems,
+  StringGenUnknownFocus,
+} from '../utils/practiceGenerator';
 import {
   exportStringToLatex,
   MathDisplay,
@@ -25,14 +30,6 @@ import {
   toPlainMath,
 } from './MathDisplay';
 import { GeometryDiagram } from './GeometryDiagram';
-
-interface GeneratedSet {
-  setTitle: string;
-  focusSummary: string;
-  problems: ProblemStep[];
-}
-
-type UnknownFocusOption = 'match' | 'numerator' | 'denominator' | 'angle' | 'mixed';
 
 interface DetailViewProps {
   str: ProblemString;
@@ -74,35 +71,31 @@ export const DetailView: React.FC<DetailViewProps> = ({
   onNotify,
 }) => {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [copiedMode, setCopiedMode] = useState<'text' | 'latex' | 'ai-latex' | 'ai-text' | null>(
+  const [copiedMode, setCopiedMode] = useState<'text' | 'latex' | 'gen-latex' | 'gen-text' | null>(
     null
   );
 
-  // AI Generate Problems state
-  const [aiPanelOpen, setAiPanelOpen] = useState(false);
-  const [aiCount, setAiCount] = useState<number>(6);
-  const [aiUnknownFocus, setAiUnknownFocus] = useState<UnknownFocusOption>('mixed');
-  const [aiTeacherNote, setAiTeacherNote] = useState('');
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiError, setAiError] = useState<string | null>(null);
-  const [generatedSet, setGeneratedSet] = useState<GeneratedSet | null>(null);
+  // Instant Client-Side Practice Problem Generator state (no external API)
+  const [genPanelOpen, setGenPanelOpen] = useState(false);
+  const [genCount, setGenCount] = useState<number>(6);
+  const [genUnknownFocus, setGenUnknownFocus] = useState<StringGenUnknownFocus>('mixed');
+  const [genAnglePool, setGenAnglePool] = useState<AnglePool>('friendly');
+  const [generatedSet, setGeneratedSet] = useState<GeneratedFollowUpSet | null>(null);
 
-  // Reset AI panel output when switching to a different string
   useEffect(() => {
     setGeneratedSet(null);
-    setAiError(null);
-    setAiPanelOpen(false);
+    setGenPanelOpen(false);
     setConfirmingDelete(false);
   }, [str.id]);
 
   const meta = getCategoryMeta(str.category);
 
-  const buildTempGeneratedString = (set: GeneratedSet): ProblemString => ({
-    id: `ai-${Date.now()}`,
+  const buildTempGeneratedString = (set: GeneratedFollowUpSet): ProblemString => ({
+    id: `gen-${Date.now()}`,
     title: set.setTitle,
     category: str.category,
     duration: str.duration,
-    noCalc: aiUnknownFocus !== 'angle',
+    noCalc: genAnglePool === 'friendly',
     gradeLevel: str.gradeLevel || 'Ontario Grade 9–10 (MTH1W / MPM2D)',
     standards: str.standards,
     algebraFocus: str.algebraFocus,
@@ -111,52 +104,22 @@ export const DetailView: React.FC<DetailViewProps> = ({
     problems: set.problems,
   });
 
-  const handleGenerateAiProblems = async () => {
-    setAiPanelOpen(true);
-    setAiLoading(true);
-    setAiError(null);
-
-    try {
-      const response = await fetch('/api/generate-problems', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: str.title,
-          category: meta.label,
-          bigIdea: str.bigIdea,
-          algebraFocus: str.algebraFocus,
-          standards: str.standards,
-          gradeLevel: str.gradeLevel,
-          sampleExpressions: str.problems.slice(0, 5).map((p) => p.expr),
-          count: aiCount,
-          unknownFocus: aiUnknownFocus,
-          teacherNote: aiTeacherNote,
-        }),
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data?.error || `Generation failed (HTTP ${response.status}).`);
-      }
-
-      setGeneratedSet({
-        setTitle: data.setTitle,
-        focusSummary: data.focusSummary,
-        problems: data.problems,
-      });
-      onNotify(`Generated ${data.problems.length} fresh problems`);
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Could not generate problems right now. Please try again.';
-      setAiError(msg);
-    } finally {
-      setAiLoading(false);
-    }
+  const handleGenerateProblems = (
+    nextCount: number = genCount,
+    nextFocus: StringGenUnknownFocus = genUnknownFocus,
+    nextPool: AnglePool = genAnglePool
+  ) => {
+    const fresh = generateStringFollowUpProblems(str, {
+      count: nextCount,
+      unknownFocus: nextFocus,
+      anglePool: nextPool,
+    });
+    setGeneratedSet(fresh);
+    setGenPanelOpen(true);
+    onNotify(`Generated ${fresh.problems.length} fresh practice problems`);
   };
 
-  const handleCopyPlainText = async (target: ProblemString, modeKey: 'text' | 'ai-text') => {
+  const handleCopyPlainText = async (target: ProblemString, modeKey: 'text' | 'gen-text') => {
     const lines = [
       `PROBLEM STRING: ${target.title}`,
       `Curriculum Alignment: ${target.standards.join(', ')}`,
@@ -186,7 +149,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
     }
   };
 
-  const handleCopyLatex = async (target: ProblemString, modeKey: 'latex' | 'ai-latex') => {
+  const handleCopyLatex = async (target: ProblemString, modeKey: 'latex' | 'gen-latex') => {
     const latexDoc = exportStringToLatex(target);
     try {
       await navigator.clipboard.writeText(latexDoc);
@@ -224,14 +187,20 @@ export const DetailView: React.FC<DetailViewProps> = ({
 
             <button
               type="button"
-              onClick={() => setAiPanelOpen((open) => !open)}
+              onClick={() => {
+                if (!genPanelOpen && !generatedSet) {
+                  handleGenerateProblems();
+                } else {
+                  setGenPanelOpen((open) => !open);
+                }
+              }}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                aiPanelOpen
+                genPanelOpen
                   ? 'border-indigo-600 bg-indigo-50 text-indigo-900'
                   : 'border-indigo-300 bg-indigo-50/50 text-indigo-800 hover:bg-indigo-100/70'
               }`}
             >
-              <Sparkles className="w-4 h-4 text-indigo-600" />
+              <SlidersHorizontal className="w-4 h-4 text-indigo-600" />
               Generate Problems
             </button>
 
@@ -376,24 +345,24 @@ export const DetailView: React.FC<DetailViewProps> = ({
         </p>
       </section>
 
-      {/* AI Problem Generator Panel */}
-      {aiPanelOpen && (
+      {/* Instant Client-Side Problem Generator Panel */}
+      {genPanelOpen && (
         <section className="bg-white border border-indigo-200 rounded-2xl p-6 space-y-5 no-print">
           <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
               <h2 className="font-serif-display text-xl font-bold text-slate-900">
-                Generate Custom Practice Problems from This String
+                Generate Fresh Practice Problems from This String
               </h2>
               <p className="mt-1 text-sm text-slate-600">
-                Creates a fresh set of proportional algebra or trigonometric equations (such as{' '}
-                <MathDisplay expr="\frac{1}{x} = \sin(30^\circ)" /> or{' '}
+                Instantly generates a fresh set of verified proportional algebra or trig equations
+                (e.g., <MathDisplay expr="\frac{1}{x} = \sin(30^\circ)" /> or{' '}
                 <MathDisplay expr="\frac{x}{2} = \sin(48^\circ)" />) tailored to{' '}
                 <strong className="text-slate-900">{str.title}</strong>.
               </p>
             </div>
             <button
               type="button"
-              onClick={() => setAiPanelOpen(false)}
+              onClick={() => setGenPanelOpen(false)}
               aria-label="Close problem generator"
               className="w-8 h-8 rounded-lg border border-slate-200 grid place-items-center text-slate-500 hover:text-slate-900 hover:bg-slate-50"
             >
@@ -413,14 +382,17 @@ export const DetailView: React.FC<DetailViewProps> = ({
                     { id: 'denominator', label: 'a/x' },
                     { id: 'angle', label: 'θ' },
                     { id: 'match', label: 'Same' },
-                  ] as { id: UnknownFocusOption; label: string }[]
+                  ] as { id: StringGenUnknownFocus; label: string }[]
                 ).map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => setAiUnknownFocus(opt.id)}
+                    onClick={() => {
+                      setGenUnknownFocus(opt.id);
+                      handleGenerateProblems(genCount, opt.id, genAnglePool);
+                    }}
                     className={`py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                      aiUnknownFocus === opt.id
+                      genUnknownFocus === opt.id
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
@@ -438,9 +410,12 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   <button
                     key={n}
                     type="button"
-                    onClick={() => setAiCount(n)}
+                    onClick={() => {
+                      setGenCount(n);
+                      handleGenerateProblems(n, genUnknownFocus, genAnglePool);
+                    }}
                     className={`py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                      aiCount === n
+                      genCount === n
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
@@ -452,41 +427,42 @@ export const DetailView: React.FC<DetailViewProps> = ({
             </div>
 
             <div>
-              <label
-                htmlFor="aiTeacherNote"
-                className="block text-xs font-semibold text-slate-600 mb-1.5"
-              >
-                Optional Focus Note
-              </label>
-              <input
-                id="aiTeacherNote"
-                type="text"
-                value={aiTeacherNote}
-                onChange={(e) => setAiTeacherNote(e.target.value)}
-                placeholder="e.g., include 1/x = sin(30°) and x/2 = sin(48°)"
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-600"
-              />
+              <div className="text-xs font-semibold text-slate-600 mb-1.5">Angle Set</div>
+              <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg">
+                {(
+                  [
+                    { id: 'friendly', label: 'Friendly (30°–60°)' },
+                    { id: 'any', label: 'Any Acute (18°–72°)' },
+                  ] as { id: AnglePool; label: string }[]
+                ).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setGenAnglePool(p.id);
+                      handleGenerateProblems(genCount, genUnknownFocus, p.id);
+                    }}
+                    className={`py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                      genAnglePool === p.id
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
-              disabled={aiLoading}
-              onClick={handleGenerateAiProblems}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-indigo-700 text-white text-sm font-semibold hover:bg-indigo-800 disabled:opacity-60 transition-colors whitespace-nowrap"
+              onClick={() => handleGenerateProblems()}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-indigo-700 text-white text-sm font-semibold hover:bg-indigo-800 transition-colors whitespace-nowrap"
             >
-              {aiLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Generating Fresh Problems...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4" />
-                  {generatedSet ? 'Regenerate Fresh Set' : 'Generate Fresh Problems'}
-                </>
-              )}
+              <RefreshCw className="w-4 h-4" />
+              {generatedSet ? 'Regenerate Fresh Set' : 'Generate Fresh Problems'}
             </button>
 
             {generatedSet && (
@@ -502,11 +478,11 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    handleCopyLatex(buildTempGeneratedString(generatedSet), 'ai-latex')
+                    handleCopyLatex(buildTempGeneratedString(generatedSet), 'gen-latex')
                   }
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                 >
-                  {copiedMode === 'ai-latex' ? (
+                  {copiedMode === 'gen-latex' ? (
                     <Check className="w-3.5 h-3.5 text-teal-700" />
                   ) : (
                     <Code2 className="w-3.5 h-3.5 text-slate-500" />
@@ -516,11 +492,11 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    handleCopyPlainText(buildTempGeneratedString(generatedSet), 'ai-text')
+                    handleCopyPlainText(buildTempGeneratedString(generatedSet), 'gen-text')
                   }
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                 >
-                  {copiedMode === 'ai-text' ? (
+                  {copiedMode === 'gen-text' ? (
                     <Check className="w-3.5 h-3.5 text-teal-700" />
                   ) : (
                     <Copy className="w-3.5 h-3.5 text-slate-500" />
@@ -532,7 +508,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   onClick={() => {
                     onSaveGeneratedString(buildTempGeneratedString(generatedSet));
                     setGeneratedSet(null);
-                    setAiPanelOpen(false);
+                    setGenPanelOpen(false);
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-teal-600/40 bg-teal-50 text-xs font-semibold text-teal-900 hover:bg-teal-100 whitespace-nowrap"
                 >
@@ -542,16 +518,6 @@ export const DetailView: React.FC<DetailViewProps> = ({
               </div>
             )}
           </div>
-
-          {/* Error state */}
-          {aiError && (
-            <div
-              role="alert"
-              className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-900"
-            >
-              <strong className="font-semibold">Unable to generate problems:</strong> {aiError}
-            </div>
-          )}
 
           {/* Generated Problems Output */}
           {generatedSet && (

@@ -465,3 +465,160 @@ export function exportPracticeSetToLatex(problems: PracticeProblem[], title: str
   lines.push('\\end{enumerate}');
   return lines.join('\n');
 }
+
+export type StringGenUnknownFocus = 'match' | 'numerator' | 'denominator' | 'angle' | 'mixed';
+
+export interface GeneratedFollowUpSet {
+  setTitle: string;
+  focusSummary: string;
+  problems: import('../types').ProblemStep[];
+}
+
+/**
+ * Pure client-side, deterministic-quality mathematical generator that builds a fresh set of
+ * proportional algebra / similar-triangle / trig problems tailored to the active ProblemString.
+ */
+export function generateStringFollowUpProblems(
+  str: import('../types').ProblemString,
+  options: {
+    count: number;
+    unknownFocus: StringGenUnknownFocus;
+    anglePool?: AnglePool;
+  }
+): GeneratedFollowUpSet {
+  const count = Math.min(Math.max(options.count || 6, 3), 12);
+  const pool: AnglePool = options.anglePool ?? (str.noCalc ? 'friendly' : 'any');
+  const isTrigStage = str.category === 'trig' || str.category === 'solving';
+
+  // Determine ratio filter based on active string ID/title
+  let ratioFilter: 'mixed' | TrigRatioType = 'mixed';
+  if (str.id === 'discovering-tangent' || str.id === 'nested-right-triangles') {
+    ratioFilter = 'tan';
+  } else if (str.id === 'sine-cosine-anchor') {
+    ratioFilter = pick(['sin', 'cos']);
+  }
+
+  // Determine default unknown pattern when 'match' is selected
+  const resolveUnknown = (idx: number): UnknownTarget => {
+    if (options.unknownFocus === 'numerator') return 'numerator';
+    if (options.unknownFocus === 'denominator') return 'denominator';
+    if (options.unknownFocus === 'angle') return 'angle';
+    if (options.unknownFocus === 'mixed') {
+      const cycle: UnknownTarget[] = ['numerator', 'denominator', 'angle'];
+      return cycle[idx % cycle.length];
+    }
+    // 'match' active string's pedagogical structure
+    if (str.id === 'denominator-unknowns') return 'denominator';
+    if (str.id === 'scaling-constant-ratios') return idx % 2 === 0 ? 'numerator' : 'denominator';
+    if (idx === count - 1 && isTrigStage) return 'angle';
+    return idx < Math.ceil(count / 2) ? 'numerator' : 'denominator';
+  };
+
+  const problems: import('../types').ProblemStep[] = [];
+
+  for (let i = 0; i < count; i++) {
+    const unknown = resolveUnknown(i);
+    const mode: PracticeMode = isTrigStage ? 'trig' : 'similar';
+    const effectiveRatio: 'mixed' | TrigRatioType =
+      str.id === 'sine-cosine-anchor' ? (i % 2 === 0 ? 'sin' : 'cos') : ratioFilter;
+
+    // For pure algebra strings when unknown !== angle, generate clean proportional / decimal equations
+    if (str.category === 'algebra' && options.unknownFocus === 'match') {
+      const friendlyDecs = [
+        { num: 1, den: 2, dec: '0.5', val: 0.5 },
+        { num: 3, den: 4, dec: '0.75', val: 0.75 },
+        { num: 3, den: 5, dec: '0.6', val: 0.6 },
+        { num: 4, den: 5, dec: '0.8', val: 0.8 },
+        { num: 1, den: 4, dec: '0.25', val: 0.25 },
+      ];
+      const f = friendlyDecs[i % friendlyDecs.length];
+      const k = pick([2, 3, 4, 5, 6, 8]);
+      const useDecimal = i >= Math.floor(count / 2);
+
+      if (unknown === 'denominator') {
+        const top = f.num * k;
+        const ans = f.den * k;
+        problems.push({
+          prompt: useDecimal
+            ? 'Solve for $x$ (notice $x$ is in the denominator):'
+            : 'Solve the proportion for $x$ mentally:',
+          expr: useDecimal
+            ? `\\dfrac{${top}}{x} = ${f.dec}`
+            : `\\dfrac{${f.num}}{${f.den}} = \\dfrac{${top}}{x}`,
+          answer: `$x = ${ans}$`,
+          strategy: useDecimal
+            ? `Divide $${top} \\div ${f.dec} = ${ans}$ (since $${f.dec} = \\frac{${f.num}}{${f.den}}$).`
+            : `Scale both parts by $\\times ${k}$ ($${f.num} \\times ${k} = ${top}$, so $${f.den} \\times ${k} = ${ans}$).`,
+          teacherMove: `Sanity check: because the ratio is less than $1$, must $x$ be larger or smaller than $${top}$?`,
+          diagram: null,
+        });
+      } else {
+        const bot = f.den * k;
+        const ans = f.num * k;
+        problems.push({
+          prompt: useDecimal ? 'Solve for $x$:' : 'Solve the proportion for $x$ mentally:',
+          expr: useDecimal
+            ? `\\dfrac{x}{${bot}} = ${f.dec}`
+            : `\\dfrac{${f.num}}{${f.den}} = \\dfrac{x}{${bot}}`,
+          answer: `$x = ${ans}$`,
+          strategy: useDecimal
+            ? `Multiply $${bot} \\times ${f.dec} = ${ans}$ (or scale $\\frac{${f.num}}{${f.den}}$ by $\\times ${k}$).`
+            : `Scale both parts by $\\times ${k}$ ($${f.den} \\times ${k} = ${bot}$, so $${f.num} \\times ${k} = ${ans}$).`,
+          teacherMove: 'Ask students to solve both by scaling the fraction and by multiplying by the decimal.',
+          diagram: null,
+        });
+      }
+      continue;
+    }
+
+    const generated = generatePracticeProblem({
+      mode,
+      ratioFilter: effectiveRatio,
+      unknownFilter: unknown,
+      anglePool: pool,
+      orientation: str.id === 'rotated-algebraic-similarity' ? pick(['mirrored', 'rotated90', 'inverted']) : 'random',
+    });
+
+    const ansText =
+      generated.unknown === 'angle'
+        ? `$\\theta \\approx ${generated.exactAnswer}^\\circ$`
+        : `$x \\approx ${generated.exactAnswer}\\text{ cm}$`;
+
+    const strategyText = generated.steps
+      .map((s) => s.note || `$${s.latex}$`)
+      .filter(Boolean)
+      .slice(0, 2)
+      .join(' ');
+
+    const moveText =
+      generated.unknown === 'denominator'
+        ? 'Ask before solving: "Will $x$ be larger or smaller than the given side? Why?" Watch for multiplying instead of dividing.'
+        : generated.unknown === 'angle'
+          ? 'Ask students to identify which two colour-coded sides (O, A, or H) are given before computing the ratio.'
+          : 'Invite students to connect this equation to scaling a similar right triangle by the given denominator.';
+
+    problems.push({
+      prompt: generated.prompt,
+      expr: generated.equationLatex,
+      answer: ansText,
+      strategy: strategyText,
+      teacherMove: moveText,
+      diagram: generated.diagram,
+    });
+  }
+
+  const focusLabelMap: Record<StringGenUnknownFocus, string> = {
+    match: 'Matched to String Progression',
+    numerator: 'Unknown in Numerator (x/a)',
+    denominator: 'Unknown in Denominator (a/x)',
+    angle: 'Finding Unknown Angles (θ)',
+    mixed: 'Mixed Numerator, Denominator & Angle',
+  };
+
+  return {
+    setTitle: `${str.title} — Practice Set`,
+    focusSummary: `${count} freshly generated problems (${focusLabelMap[options.unknownFocus]} · ${pool === 'friendly' ? 'Friendly anchor angles' : 'Any acute angles 18°–72°'}).`,
+    problems,
+  };
+}
+
